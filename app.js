@@ -7,12 +7,36 @@
  * PataPro — núcleo: estado, comunicação com o Apps Script, utilitários,
  * navegação, janelas (modais), fotos e modo demonstração.
  * ========================================================================= */
-/* ►►► COLE AQUI a URL do App da Web do Apps Script (termina em /exec).
- *     Deixe vazio para abrir em modo demonstração (ou informe a URL na tela de login). */
-const API_URL = '';
+/* ►►► Planilha padrão do sistema: URL do App da Web do Apps Script (termina em /exec).
+ *     Vale para todos os aparelhos. Cada aparelho pode trocar a conexão em
+ *     Configurações → Conexão com a planilha (fica salvo só naquele aparelho). */
+const API_URL = 'https://script.google.com/macros/s/AKfycbyGh9gaM8mJ8Hpk5SEtKd9EUA9Vqyz0_lDFTDh63sJSurQ65ZKbQkzMpB8Y8UPTwjCVkg/exec';
 
-const apiUrl = () => { try { return localStorage.getItem('pp_api') || API_URL; } catch (e) { return API_URL; } };
+/* ---------- Conexão com a planilha ---------- */
+const MARCA_DEMO = '__demo__';
+const apiSalva = () => { try { return localStorage.getItem('pp_api') || ''; } catch (e) { return ''; } };
+const apiUrl = () => { const s = apiSalva(); return s === MARCA_DEMO ? '' : (s || API_URL); };
 const DEMO = () => !apiUrl();
+const apiPersonalizada = () => { const s = apiSalva(); return !!s && s !== MARCA_DEMO && s !== API_URL; };
+const urlApiValida = u => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\/?$/.test(String(u || '').trim());
+const urlCurta = u => String(u || '').replace(/^https:\/\/script\.google\.com\/macros\/s\//, '…/').replace(/^(…\/.{6}).+(.{6}\/exec)$/, '$1…$2');
+/** Define a conexão deste aparelho: '' ou a URL padrão = padrão do sistema; MARCA_DEMO = demonstração. */
+function definirApi(url) {
+  try { if (!url || url === API_URL) localStorage.removeItem('pp_api'); else localStorage.setItem('pp_api', url); } catch (e) {}
+}
+/** Testa a URL (GET /exec): confirma que é a API do PataPro e mede o tempo de resposta. */
+async function testarApi(url) {
+  if (!urlApiValida(url)) throw new Error('Formato inválido. Use o link do App da Web: https://script.google.com/macros/s/…/exec');
+  const t0 = performance.now();
+  let resp;
+  try { resp = await fetch(url.trim(), { redirect: 'follow' }); }
+  catch (e) { throw new Error('A URL não respondeu. Confira se a implantação está com acesso “Qualquer pessoa” e se você está com internet.'); }
+  let j = null;
+  try { j = await resp.json(); } catch (e) { /* não é JSON */ }
+  if (!j) throw new Error('A URL respondeu, mas não com a API do PataPro. Confira se o Code.gs novo foi colado e implantado (Nova versão).');
+  if (!j.ok || j.app !== 'PataPro') throw new Error('A URL respondeu, mas não é a API do PataPro.');
+  return { versao: j.versao || '?', ms: Math.round(performance.now() - t0) };
+}
 const S = {
   token: null, tela: 'painel', graficos: {}, fotoCache: {},
   d: { config: {}, tutores: [], caes: [], pacotes: [], estadias: [], lancamentos: [], orcamento: [] },
@@ -370,8 +394,8 @@ async function entrar(ev) {
   ev.preventDefault();
   const senha = $('#senha').value;
   const url = $('#api-url').value.trim();
-  if (url && !/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('#login-erro').textContent = 'A URL da API deve ser o link do App da Web do Apps Script (https://script.google.com/macros/s/.../exec).'; return; }
-  try { if (url) localStorage.setItem('pp_api', url); else localStorage.removeItem('pp_api'); } catch (e) {}
+  if (url && !urlApiValida(url)) { $('#login-erro').textContent = 'A URL da planilha deve ser o link do App da Web do Apps Script (https://script.google.com/macros/s/…/exec).'; return; }
+  if (url) definirApi(url); else if (apiSalva() !== MARCA_DEMO) definirApi('');
   const btn = $('#btn-entrar');
   btn.disabled = true; btn.textContent = 'Entrando...'; $('#login-erro').textContent = '';
   try {
@@ -388,8 +412,21 @@ function sessaoExpirada() {
   try { localStorage.removeItem('pp_token'); } catch (e) {}
   S.token = null;
   const l = $('#login'); l.style.display = 'flex'; l.style.opacity = 1;
+  loginConexao();
 }
-function trocarApi() { try { localStorage.removeItem('pp_api'); } catch (e) {} sair(); setTimeout(() => { $('#api-cfg').open = true; $('#api-url').focus(); }, 300); }
+function loginConexao() {
+  const f = $('#api-url');
+  f.value = apiPersonalizada() ? apiSalva() : '';
+  f.placeholder = API_URL ? 'Padrão: ' + urlCurta(API_URL) : 'https://script.google.com/macros/s/…/exec';
+  const demo = apiSalva() === MARCA_DEMO;
+  $('#login-dica').innerHTML = DEMO()
+    ? '<b style="color:#93c5fd">Modo demonstração</b>: dados fictícios, nada é gravado. Digite qualquer senha.' + (API_URL ? ' <a href="#" id="lk-sair-demo" style="color:#93c5fd">Usar a planilha do hotel</a>' : '')
+    : '<i class="fa-solid fa-circle-check" style="color:#34d399"></i> Conectado à planilha ' + (apiPersonalizada() ? '<b>personalizada</b> deste aparelho' : 'do hotel') + '. Primeiro acesso: senha <b>1234</b>. <a href="#" id="lk-demo" style="color:#64748b">Ver demonstração</a>';
+  const a = $('#lk-demo'), b = $('#lk-sair-demo');
+  if (a) a.onclick = ev => { ev.preventDefault(); definirApi(MARCA_DEMO); loginConexao(); };
+  if (b) b.onclick = ev => { ev.preventDefault(); definirApi(''); loginConexao(); };
+  $('#api-cfg').open = !demo && !API_URL;
+}
 async function sair() {
   try { await chamar('sair'); } catch (e) {}
   sessaoExpirada(); menuMobile(false); $('#senha').value = '';
@@ -414,13 +451,8 @@ window.addEventListener('load', async () => {
   try { if (localStorage.getItem('pp_menu') === '1') document.body.classList.add('sb-recolhida'); } catch (e) {}
   temaGraficos();
   $('#form-login').addEventListener('submit', entrar);
-  $('#api-url').value = (() => { try { return localStorage.getItem('pp_api') || ''; } catch (e) { return ''; } })();
-  if (API_URL) $('#api-cfg').querySelector('.ajuda-api').textContent = 'Já configurada no app.js. Preencha só para usar outra planilha.';
-  const dica = () => { $('#login-dica').innerHTML = DEMO() && !$('#api-url').value.trim()
-    ? '<b style="color:#93c5fd">Modo demonstração</b>: sem URL da API, o sistema abre com dados fictícios. Digite qualquer senha.'
-    : 'Primeiro acesso: a senha padrão é <b>1234</b>. Troque em Configurações.'; };
-  $('#api-url').addEventListener('input', dica); dica();
-  if (DEMO()) $('#api-cfg').open = true;
+  if (API_URL) $('#api-cfg').querySelector('.ajuda-api').textContent = 'A planilha do hotel já vem configurada. Preencha só para usar outra planilha neste aparelho.';
+  loginConexao();
   let tk = null; try { tk = localStorage.getItem('pp_token'); } catch (e) {}
   if (tk) { S.token = tk; try { await iniciar(); } catch (e) { sessaoExpirada(); } }
 });
@@ -1509,21 +1541,18 @@ RENDER.config = el => {
       ${campo('Mensagem no rodapé dos relatórios', 'rodapeRelatorio', c.rodapeRelatorio, { tipo: 'textarea', full: true, linhas: 2 })}
       <div class="full fl" style="justify-content:flex-end"><button class="btn btn-pri" id="b-cfg"><i class="fa-solid fa-check"></i>Salvar configurações</button></div></form></div></div>
     <div class="g">
+      ${cardConexao()}
       <div class="card">${cardH('fa-lock', 'verm', 'Senha de acesso', 'Usada por toda a equipe para entrar no sistema')}<div class="card-c"><form class="form" style="grid-template-columns:1fr" id="f-senha" onsubmit="return false">
         ${campo('Senha atual', 'atual', '', { tipo: 'password' })}${campo('Nova senha', 'nova', '', { tipo: 'password' })}${campo('Repita a nova senha', 'nova2', '', { tipo: 'password' })}
         <button class="btn btn-sec" id="b-senha"><i class="fa-solid fa-key"></i>Trocar senha</button></form></div></div>
       <div class="card">${cardH('fa-circle-half-stroke', 'viol', 'Aparência')}<div class="card-c fl entre"><span class="peq">Tema ${document.documentElement.classList.contains('escuro') ? 'escuro' : 'claro'}</span><button class="btn btn-sec" onclick="alternarTema()"><i class="fa-solid fa-circle-half-stroke"></i>Alternar tema</button></div></div>
-      <div class="card">${cardH('fa-table', 'verde', 'Banco de dados', !DEMO() ? 'Planilha Google conectada' : 'Modo demonstração')}<div class="card-c peq" style="color:var(--tx2)">
-        ${!DEMO() ? 'Os dados ficam nas abas <b>Tutores, Caes, Pacotes, Estadias, Lancamentos, Orcamento</b> e <b>Config</b> da planilha. As fotos ficam na pasta <b>PataPro - Fotos</b> do Google Drive.' : 'Você está vendo dados fictícios. Informe a URL da API do Apps Script na tela de login para gravar na sua planilha.'}
-        ${!DEMO() ? `<div class="peq mut" style="margin-top:8px;word-break:break-all"><i class="fa-solid fa-link"></i> ${esc(apiUrl())}</div>` : ''}
-        <div style="margin-top:10px"><button class="btn btn-sec btn-p" onclick="trocarApi()"><i class="fa-solid fa-plug"></i>Trocar conexão</button></div>
-        <div class="fl fl-w" style="margin-top:10px">${['caes', 'tutores', 'estadias', 'lancamentos'].map(k => `<span class="chip">${S.d[k].length} ${{ caes: 'cães', tutores: 'tutores', estadias: 'hospedagens', lancamentos: 'lançamentos' }[k]}</span>`).join('')}</div></div></div>
     </div></div>`;
   $('#b-cfg').onclick = async () => {
     const F = $('#f-cfg'), novo = {};
     $$('[name]', F).forEach(i => novo[i.name] = i.value.trim());
     try { S.d.config = await comCarga('Salvando', 'Gravando configurações...', () => chamar('salvarConfig', { config: novo })); renderTela(); toast('Configurações salvas.'); } catch (e) {}
   };
+  ligarConexao();
   $('#b-senha').onclick = async () => {
     const F = $('#f-senha');
     if (F.nova.value !== F.nova2.value) return toast('As senhas novas não conferem.', 'aviso');
@@ -1531,6 +1560,68 @@ RENDER.config = el => {
     try { await comCarga('Trocando senha', '', () => chamar('trocarSenha', { atual: F.atual.value, nova: F.nova.value })); F.reset(); toast('Senha alterada.'); } catch (e) {}
   };
 };
+
+/* ---------- Administração: conexão com a planilha ---------- */
+function cardConexao() {
+  const demo = DEMO(), pers = apiPersonalizada(), pl = (S.d.servidor && S.d.servidor.planilha) || null;
+  const st = demo ? ['Modo demonstração', 'ambar', 'fa-flask'] : pers ? ['Planilha personalizada (este aparelho)', 'viol', 'fa-plug-circle-check'] : ['Planilha do hotel conectada', 'verde', 'fa-plug-circle-check'];
+  return `<div class="card" id="cx-card">${cardH('fa-database', st[1], 'Conexão com a planilha', 'Banco de dados do sistema (Google Sheets + Apps Script)', `<span class="st" style="margin-left:auto;--c:${CORES[st[1]][0]};--bg:${CORES[st[1]][1]}">${demo ? 'Demo' : 'Online'}</span>`)}
+    <div class="card-c" style="display:flex;flex-direction:column;gap:10px">
+      <div class="peq" style="color:var(--tx2)"><b>${st[0]}.</b> ${demo ? 'Os dados são fictícios e nada é gravado.' : 'Tudo o que é cadastrado aqui é gravado nas abas da planilha; as fotos vão para a pasta <b>PataPro - Fotos</b> do Drive.'}</div>
+      ${!demo && pl ? `<div class="det"><span>Planilha</span><b>${esc(pl.nome || '')}</b>${pl.url ? ` · <a href="${esc(pl.url)}" target="_blank" rel="noopener">Abrir no Google Sheets <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:10px"></i></a>` : ''}</div>` : ''}
+      <label class="campo"><span>URL do App da Web (Apps Script)</span>
+        <div class="fl"><input id="cx-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" value="${esc(demo ? '' : apiUrl())}" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;font-family:ui-monospace,Menlo,monospace;font-size:12px">
+        <button class="btn btn-sec" id="cx-copiar" title="Copiar URL" type="button" style="width:40px;padding:0"><i class="fa-solid fa-copy"></i></button></div>
+        <div class="ajuda">${pers ? 'Este aparelho usa uma URL diferente da padrão do sistema.' : 'Padrão do sistema (definido no app.js).'} A troca vale só para este aparelho; para mudar em todos, altere <code>API_URL</code> no app.js do GitHub.</div></label>
+      <div id="cx-res" class="peq" style="min-height:18px"></div>
+      <div class="fl fl-w">
+        <button class="btn btn-sec" id="cx-testar" type="button"><i class="fa-solid fa-stethoscope"></i>Testar conexão</button>
+        <button class="btn btn-pri" id="cx-salvar" type="button"><i class="fa-solid fa-floppy-disk"></i>Salvar e reconectar</button>
+        ${pers || demo ? `<button class="btn btn-sec" id="cx-padrao" type="button"><i class="fa-solid fa-rotate-left"></i>${demo ? 'Usar a planilha do hotel' : 'Restaurar padrão'}</button>` : ''}
+        ${!demo ? '<button class="btn btn-sec" id="cx-demo" type="button" title="Abrir com dados fictícios"><i class="fa-solid fa-flask"></i>Demonstração</button>' : ''}
+      </div>
+      <div class="fl fl-w">${['caes', 'tutores', 'estadias', 'lancamentos'].map(k => `<span class="chip">${S.d[k].length} ${{ caes: 'cães', tutores: 'tutores', estadias: 'hospedagens', lancamentos: 'lançamentos' }[k]}</span>`).join('')}${S.d.servidor && S.d.servidor.versao ? `<span class="chip" style="--c:var(--azul);--bg:var(--azulbg)">API v${esc(S.d.servidor.versao)}</span>` : ''}</div>
+    </div></div>`;
+}
+function ligarConexao() {
+  const inp = $('#cx-url'), res = $('#cx-res');
+  const msg = (txt, tipo) => { res.innerHTML = `<span class="${tipo === 'ok' ? 'verde' : tipo === 'erro' ? 'verm' : 'mut'}"><i class="fa-solid ${tipo === 'ok' ? 'fa-circle-check' : tipo === 'erro' ? 'fa-circle-exclamation' : 'fa-spinner fa-spin'}"></i> ${txt}</span>`; };
+  $('#cx-copiar').onclick = async () => { try { await navigator.clipboard.writeText(inp.value); toast('URL copiada.'); } catch (e) { inp.select(); toast('Selecione e copie (Ctrl+C).', 'aviso'); } };
+  $('#cx-testar').onclick = async () => {
+    const url = inp.value.trim(); if (!url) return msg('Informe a URL.', 'erro');
+    msg('Testando...', 'carregando');
+    try { const r = await testarApi(url); msg(`API do PataPro v${esc(r.versao)} respondeu em ${r.ms} ms.`, 'ok'); }
+    catch (e) { msg(esc(e.message), 'erro'); }
+  };
+  const reconectar = async (nova, texto) => {
+    try { await chamar('sair'); } catch (e) {}
+    definirApi(nova);
+    sessaoExpirada(); menuMobile(false); $('#senha').value = '';
+    toast(texto);
+  };
+  $('#cx-salvar').onclick = async () => {
+    const url = inp.value.trim();
+    if (!urlApiValida(url)) return msg('Formato inválido. Use o link do App da Web: https://script.google.com/macros/s/…/exec', 'erro');
+    if (url === apiUrl() && !DEMO()) return msg('Esta já é a conexão atual.', 'ok');
+    msg('Testando antes de salvar...', 'carregando');
+    try { await testarApi(url); }
+    catch (e) {
+      msg(esc(e.message), 'erro');
+      if (!(await confirmar('A URL não passou no teste', esc(e.message) + '<br><br>Salvar mesmo assim?', 'Salvar mesmo assim', 'azul'))) return;
+    }
+    if (!(await confirmar('Trocar a planilha', 'O sistema vai se conectar a esta planilha <b>neste aparelho</b> e pedir a senha dela. Continuar?', 'Trocar e reconectar', 'azul'))) return;
+    reconectar(url, 'Conexão alterada. Entre com a senha da planilha.');
+  };
+  if ($('#cx-padrao')) $('#cx-padrao').onclick = async () => {
+    if (!API_URL) return toast('Não há planilha padrão definida no app.js.', 'aviso');
+    if (!(await confirmar('Usar a planilha do hotel', 'Voltar para a planilha padrão do sistema neste aparelho?', 'Voltar ao padrão', 'azul'))) return;
+    reconectar('', 'Conectado à planilha do hotel. Entre com a senha.');
+  };
+  if ($('#cx-demo')) $('#cx-demo').onclick = async () => {
+    if (!(await confirmar('Modo demonstração', 'Abrir o sistema com dados fictícios neste aparelho? Nada será gravado. Para voltar, use “Usar a planilha do hotel”.', 'Abrir demonstração', 'azul'))) return;
+    reconectar(MARCA_DEMO, 'Modo demonstração: digite qualquer senha.');
+  };
+}
 
 /* =========================================================================
  * PataPro — Relatórios em PDF (html2pdf) e Modo Apresentação
