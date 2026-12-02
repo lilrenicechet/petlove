@@ -1,10 +1,10 @@
 /*!
- * PataPro — Sistema de Hotel para Cães
+ * PetLove — Sistema de Hotel para Cães
  * Interface (hospedada no GitHub Pages). Banco de dados: Google Sheets via Apps Script (Code.gs).
  * Arquivos: index.html (estrutura e visual) + app.js (este arquivo) + Code.gs (API na planilha).
  */
 /* =========================================================================
- * PataPro — núcleo: estado, comunicação com o Apps Script, utilitários,
+ * PetLove — núcleo: estado, comunicação com o Apps Script, utilitários,
  * navegação, janelas (modais), fotos e modo demonstração.
  * ========================================================================= */
 /* ►►► Planilha padrão do sistema: URL do App da Web do Apps Script (termina em /exec).
@@ -24,7 +24,7 @@ const urlCurta = u => String(u || '').replace(/^https:\/\/script\.google\.com\/m
 function definirApi(url) {
   try { if (!url || url === API_URL) localStorage.removeItem('pp_api'); else localStorage.setItem('pp_api', url); } catch (e) {}
 }
-/** Testa a URL (GET /exec): confirma que é a API do PataPro e mede o tempo de resposta. */
+/** Testa a URL (GET /exec): confirma que é a API do PetLove e mede o tempo de resposta. */
 async function testarApi(url) {
   if (!urlApiValida(url)) throw new Error('Formato inválido. Use o link do App da Web: https://script.google.com/macros/s/…/exec');
   const t0 = performance.now();
@@ -33,8 +33,8 @@ async function testarApi(url) {
   catch (e) { throw new Error('A URL não respondeu. Confira se a implantação está com acesso “Qualquer pessoa” e se você está com internet.'); }
   let j = null;
   try { j = await resp.json(); } catch (e) { /* não é JSON */ }
-  if (!j) throw new Error('A URL respondeu, mas não com a API do PataPro. Confira se o Code.gs novo foi colado e implantado (Nova versão).');
-  if (!j.ok || j.app !== 'PataPro') throw new Error('A URL respondeu, mas não é a API do PataPro.');
+  if (!j) throw new Error('A URL respondeu, mas não com a API do PetLove. Confira se o Code.gs novo foi colado e implantado (Nova versão).');
+  if (!j.ok || ['PetLove', 'PataPro'].indexOf(j.app) < 0) throw new Error('A URL respondeu, mas não é a API do PetLove.');
   return { versao: j.versao || '?', ms: Math.round(performance.now() - t0) };
 }
 const S = {
@@ -52,20 +52,58 @@ const CATEGORIAS = {
 const FORMAS = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito', 'Transferência', 'Boleto'];
 const PORTES = ['Mini', 'Pequeno', 'Médio', 'Grande', 'Gigante'];
 const ST_EST = {
-  Reservada: { c: 'var(--azul)', bg: 'var(--azulbg)', i: 'fa-calendar-check', hex: '#2563eb' },
+  Reservada: { c: 'var(--azul)', bg: 'var(--azulbg)', i: 'fa-calendar-check', hex: '#db2777' },
   Hospedado: { c: 'var(--verde)', bg: 'var(--verdebg)', i: 'fa-house-chimney', hex: '#059669' },
-  Finalizada: { c: 'var(--viol)', bg: 'var(--violbg)', i: 'fa-flag-checkered', hex: '#7c3aed' },
+  Finalizada: { c: 'var(--viol)', bg: 'var(--violbg)', i: 'fa-flag-checkered', hex: '#a855f7' },
   Cancelada: { c: 'var(--verm)', bg: 'var(--vermbg)', i: 'fa-ban', hex: '#dc2626' }
 };
 const ST_PAG = {
   Pago: { c: 'var(--verde)', bg: 'var(--verdebg)', hex: '#059669' },
   Parcial: { c: 'var(--ambar)', bg: 'var(--ambarbg)', hex: '#d97706' },
   Pendente: { c: 'var(--verm)', bg: 'var(--vermbg)', hex: '#dc2626' },
-  '—': { c: 'var(--mut)', bg: 'var(--linha2)', hex: '#64748b' }
+  '—': { c: 'var(--mut)', bg: 'var(--linha2)', hex: '#8f6f85' }
 };
 const CORES = { azul: ['var(--azul)', 'var(--azulbg)'], verde: ['var(--verde)', 'var(--verdebg)'], ambar: ['var(--ambar)', 'var(--ambarbg)'],
   verm: ['var(--verm)', 'var(--vermbg)'], viol: ['var(--viol)', 'var(--violbg)'], rosa: ['var(--rosa)', 'var(--rosabg)'], ciano: ['var(--ciano)', 'var(--cianobg)'] };
-const PALETA = ['#2563eb', '#7c3aed', '#db2777', '#059669', '#f59e0b', '#0891b2', '#64748b', '#ea580c', '#4f46e5', '#16a34a'];
+const PALETA = ['#db2777', '#a855f7', '#f43f5e', '#059669', '#f59e0b', '#0891b2', '#8f6f85', '#ea580c', '#c026d3', '#16a34a'];
+
+/* ---------- Identidade visual: logo, comemoração e números animados ---------- */
+function logoSvg(gid) {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>`
+    + `<path d="M32 58C12 44 4 33 4 21.5 4 13.5 10.3 7 18 7c5.6 0 10.6 3.2 14 8.2C35.4 10.2 40.4 7 46 7c7.7 0 14 6.5 14 14.5C60 33 52 44 32 58Z" fill="url(#${gid})"/>`
+    + '<g fill="#fff"><ellipse cx="32" cy="37" rx="8.2" ry="6.6"/><ellipse cx="21.6" cy="28.4" rx="3.4" ry="4.3" transform="rotate(-18 21.6 28.4)"/><ellipse cx="27.6" cy="22.2" rx="3.4" ry="4.4"/><ellipse cx="36.4" cy="22.2" rx="3.4" ry="4.4"/><ellipse cx="42.4" cy="28.4" rx="3.4" ry="4.3" transform="rotate(18 42.4 28.4)"/></g></svg>';
+}
+const reduzMovimento = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+let _ultimoToque = { x: innerWidth / 2, y: innerHeight * .7 };
+addEventListener('pointerdown', ev => { _ultimoToque = { x: ev.clientX, y: ev.clientY }; }, true);
+/** Chuva de coraçõezinhos no ponto do último clique (comemora check-in, cadastro, anotação...). */
+function festa() {
+  if (reduzMovimento()) return;
+  const cores = ['#ec4899', '#f472b6', '#a855f7', '#fb7185', '#f9a8d4', '#c084fc'];
+  for (let i = 0; i < 14; i++) {
+    const h = document.createElement('i');
+    h.className = 'coracao-voa';
+    const ang = (Math.random() * 140 + 200) * Math.PI / 180, dist = 70 + Math.random() * 110;
+    h.style.cssText = `left:${_ultimoToque.x - 11}px;top:${_ultimoToque.y - 10}px;--cv:${cores[i % cores.length]};--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 40}px;--r:${Math.random() * 60 - 30}deg;animation-delay:${Math.random() * .12}s;transform:scale(${.6 + Math.random() * .7})`;
+    document.body.appendChild(h);
+    setTimeout(() => h.remove(), 1600);
+  }
+}
+/** Conta de 0 até o valor nos KPIs (inteiros, % e R$) ao entrar numa tela. */
+function animarNumeros(raiz) {
+  if (reduzMovimento()) return;
+  $$('.kpi .v, .pf-stat b', raiz).forEach(el => {
+    const txt = el.textContent.trim();
+    let m, fmt;
+    if ((m = txt.match(/^(\d+)(%?)$/))) { const alvo = +m[1]; fmt = v => Math.round(v) + m[2]; anima(el, alvo, fmt); }
+    else if ((m = txt.match(/^R\$\s?([\d.]+,\d+)( mil)?$/))) { const alvo = num(m[1].replace(/\./g, '').replace(',', '.')); fmt = m[2] ? v => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mil' : v => moeda(v); anima(el, alvo, fmt); }
+  });
+  function anima(el, alvo, fmt) {
+    const t0 = performance.now(), dur = 900;
+    const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(alvo * e); if (k < 1) requestAnimationFrame(passo); };
+    requestAnimationFrame(passo);
+  }
+}
 
 /* ---------- Utilitários ---------- */
 const $ = (s, el) => (el || document).querySelector(s);
@@ -287,11 +325,11 @@ function campo(rot, nome, valor, o = {}) {
 const secao = (txt, ic, cor) => `<div class="secao-f" style="--c:${(CORES[cor] || CORES.azul)[0]}"><i class="fa-solid ${ic}"></i>${txt}</div>`;
 
 /* ---------- Fotos ---------- */
-function fotoSrc(id) {
+function fotoSrc(id, tam) {
   if (!id) return '';
   if (S.fotoCache[id]) return S.fotoCache[id];
   if (String(id).startsWith('data:')) return id;
-  return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w800';
+  return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (tam || 800);
 }
 /* Se a miniatura pública do Drive falhar (conta Workspace), busca a foto pelo servidor */
 function fotoFalhou(img) {
@@ -366,13 +404,13 @@ async function enviarFotos(raiz, prefixo) {
 function temaGraficos() {
   if (!window.Chart) return;
   const escuro = document.documentElement.classList.contains('escuro');
-  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.font.family = 'Nunito, system-ui, sans-serif';
   Chart.defaults.font.size = 11.5;
-  Chart.defaults.color = escuro ? '#94a3b8' : '#64748b';
-  Chart.defaults.borderColor = escuro ? 'rgba(148,163,184,.12)' : 'rgba(15,23,42,.07)';
+  Chart.defaults.color = escuro ? '#b99aae' : '#8f6f85';
+  Chart.defaults.borderColor = escuro ? 'rgba(185,154,174,.12)' : 'rgba(52,16,46,.07)';
   Chart.defaults.plugins.legend.labels.usePointStyle = true;
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
-  Chart.defaults.plugins.tooltip.backgroundColor = '#0f172a';
+  Chart.defaults.plugins.tooltip.backgroundColor = '#34102e';
   Chart.defaults.plugins.tooltip.padding = 10;
   Chart.defaults.plugins.tooltip.cornerRadius = 10;
   Chart.defaults.maintainAspectRatio = false;
@@ -420,8 +458,8 @@ function loginConexao() {
   f.placeholder = API_URL ? 'Padrão: ' + urlCurta(API_URL) : 'https://script.google.com/macros/s/…/exec';
   const demo = apiSalva() === MARCA_DEMO;
   $('#login-dica').innerHTML = DEMO()
-    ? '<b style="color:#93c5fd">Modo demonstração</b>: dados fictícios, nada é gravado. Digite qualquer senha.' + (API_URL ? ' <a href="#" id="lk-sair-demo" style="color:#93c5fd">Usar a planilha do hotel</a>' : '')
-    : '<i class="fa-solid fa-circle-check" style="color:#34d399"></i> Conectado à planilha ' + (apiPersonalizada() ? '<b>personalizada</b> deste aparelho' : 'do hotel') + '. Primeiro acesso: senha <b>1234</b>. <a href="#" id="lk-demo" style="color:#64748b">Ver demonstração</a>';
+    ? '<b style="color:#fbcfe8">Modo demonstração</b>: dados fictícios, nada é gravado. Digite qualquer senha.' + (API_URL ? ' <a href="#" id="lk-sair-demo" style="color:#fbcfe8">Usar a planilha do hotel</a>' : '')
+    : '<i class="fa-solid fa-circle-check" style="color:#34d399"></i> Conectado à planilha ' + (apiPersonalizada() ? '<b>personalizada</b> deste aparelho' : 'do hotel') + '. Primeiro acesso: senha <b>1234</b>. <a href="#" id="lk-demo" style="color:#8f6f85">Ver demonstração</a>';
   const a = $('#lk-demo'), b = $('#lk-sair-demo');
   if (a) a.onclick = ev => { ev.preventDefault(); definirApi(MARCA_DEMO); loginConexao(); };
   if (b) b.onclick = ev => { ev.preventDefault(); definirApi(''); loginConexao(); };
@@ -431,11 +469,10 @@ async function sair() {
   try { await chamar('sair'); } catch (e) {}
   sessaoExpirada(); menuMobile(false); $('#senha').value = '';
 }
-async function iniciar() {
-  await comCarga('Carregando o hotel', 'Lendo a planilha de dados...', async () => {
-    S.d = await chamar('dados');
-    indexar();
-  });
+async function iniciar(silencioso) {
+  const ler = async () => { S.d = await chamar('dados'); indexar(); };
+  if (silencioso) await ler(); else await comCarga('Carregando o hotel', 'Lendo a planilha de dados...', ler);
+  const ld = $('#landing'); if (ld) ld.classList.add('oculto');
   const l = $('#login'); l.style.opacity = 0; setTimeout(() => l.style.display = 'none', 400);
   $('#sb-hotel').textContent = cfg('nomeHotel') || 'Hotel para Cães';
   montarTelas();
@@ -454,8 +491,34 @@ window.addEventListener('load', async () => {
   if (API_URL) $('#api-cfg').querySelector('.ajuda-api').textContent = 'A planilha do hotel já vem configurada. Preencha só para usar outra planilha neste aparelho.';
   loginConexao();
   let tk = null; try { tk = localStorage.getItem('pp_token'); } catch (e) {}
-  if (tk) { S.token = tk; try { await iniciar(); } catch (e) { sessaoExpirada(); } }
+  const minimo = new Promise(r => setTimeout(r, reduzMovimento() ? 500 : 2500));
+  if (tk) {
+    S.token = tk;
+    try { await Promise.all([minimo, iniciar(true)]); } catch (e) { sessaoExpirada(); }
+  } else { await minimo; mostrarLanding(); }
+  fecharSplash();
 });
+function fecharSplash() { const s = $('#splash'); if (!s) return; s.classList.add('sai'); setTimeout(() => s.remove(), 700); }
+
+/* ---------- Página inicial ---------- */
+function mostrarLanding() {
+  const ld = $('#landing');
+  ld.classList.remove('oculto', 'sai'); ld.scrollTop = 0;
+  const itens = $$('.rev', ld);
+  if (!('IntersectionObserver' in window) || reduzMovimento()) { itens.forEach(e => e.classList.add('vis')); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } }), { root: ld, threshold: .12 });
+  itens.forEach((el, i) => { el.classList.remove('vis'); el.style.transitionDelay = (Math.min(i, 7) * .08) + 's'; io.observe(el); });
+}
+function mostrarLogin() {
+  const ld = $('#landing');
+  ld.classList.add('sai'); setTimeout(() => ld.classList.add('oculto'), 450);
+  const l = $('#login'); l.style.display = 'flex'; l.style.opacity = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => l.style.opacity = 1));
+  loginConexao();
+  setTimeout(() => { try { $('#senha').focus(); } catch (e) {} }, 350);
+}
+function voltarLanding() { const l = $('#login'); l.style.opacity = 0; setTimeout(() => l.style.display = 'none', 400); mostrarLanding(); }
+function abrirDemo() { definirApi(MARCA_DEMO); mostrarLogin(); }
 window.addEventListener('resize', () => { if (S.tela === 'relatorios' && window.ajustarFolha) ajustarFolha(); });
 
 /* =========================================================================
@@ -472,8 +535,8 @@ const Demo = (() => {
     const s = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 200 150"><rect width="200" height="150" fill="${fundo}"/>
       <ellipse cx="62" cy="62" rx="20" ry="34" fill="${c2}" transform="rotate(-18 62 62)"/><ellipse cx="138" cy="62" rx="20" ry="34" fill="${c2}" transform="rotate(18 138 62)"/>
       <ellipse cx="100" cy="82" rx="44" ry="42" fill="${c1}"/><ellipse cx="100" cy="102" rx="24" ry="18" fill="#fff" opacity=".85"/>
-      <circle cx="84" cy="76" r="6" fill="#1e293b"/><circle cx="116" cy="76" r="6" fill="#1e293b"/><circle cx="86" cy="74" r="2" fill="#fff"/><circle cx="118" cy="74" r="2" fill="#fff"/>
-      <ellipse cx="100" cy="95" rx="9" ry="6.5" fill="#1e293b"/><path d="M92 106 q8 7 16 0" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <circle cx="84" cy="76" r="6" fill="#4a1942"/><circle cx="116" cy="76" r="6" fill="#4a1942"/><circle cx="86" cy="74" r="2" fill="#fff"/><circle cx="118" cy="74" r="2" fill="#fff"/>
+      <ellipse cx="100" cy="95" rx="9" ry="6.5" fill="#4a1942"/><path d="M92 106 q8 7 16 0" stroke="#4a1942" stroke-width="2.5" fill="none" stroke-linecap="round"/>
       <ellipse cx="100" cy="146" rx="60" ry="10" fill="#000" opacity=".06"/></svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
   }
@@ -481,32 +544,35 @@ const Demo = (() => {
     semente = 7;
     const H = hoje();
     const d = { config: {
-      nomeHotel: 'PataPro Hotel para Cães', documento: '12.345.678/0001-90', telefone: '(65) 99999-0000',
+      nomeHotel: 'PetLove Hotel para Cães', documento: '12.345.678/0001-90', telefone: '(65) 99999-0000',
       endereco: 'Av. das Palmeiras, 1200 — Cuiabá/MT', capacidade: '20', horaCheckin: '08:00', horaCheckout: '18:00',
       metaReceitaMensal: '16000', responsavel: 'Ana Souza', rodapeRelatorio: 'Obrigado pela confiança! Cuidamos do seu melhor amigo como se fosse nosso.'
     }, tutores: [], caes: [], pacotes: [], estadias: [], lancamentos: [], orcamento: [] };
     const pacs = [
-      ['Diária Standard', 'Hospedagem', 'diaria', 90, 1, 'Pernoite, 2 refeições, passeio diário e área de recreação', '#2563eb'],
-      ['Diária Premium', 'Hospedagem', 'diaria', 130, 1, 'Suíte individual, 3 passeios, recreação guiada e relatório com fotos', '#7c3aed'],
-      ['Pacote Semana (7 diárias)', 'Hospedagem', 'pacote', 560, 7, '7 diárias Standard com banho no dia da saída', '#db2777'],
+      ['Diária Standard', 'Hospedagem', 'diaria', 90, 1, 'Pernoite, 2 refeições, passeio diário e área de recreação', '#db2777'],
+      ['Diária Premium', 'Hospedagem', 'diaria', 130, 1, 'Suíte individual, 3 passeios, recreação guiada e relatório com fotos', '#a855f7'],
+      ['Pacote Semana (7 diárias)', 'Hospedagem', 'pacote', 560, 7, '7 diárias Standard com banho no dia da saída', '#f43f5e'],
       ['Day Care', 'Day Care', 'diaria', 60, 1, 'Das 8h às 18h, socialização e recreação', '#059669'],
       ['Banho', 'Extra', 'unico', 50, 0, 'Banho com secagem e perfume', '#0891b2'],
       ['Banho e Tosa', 'Extra', 'unico', 95, 0, 'Banho completo + tosa higiênica ou na máquina', '#f59e0b'],
-      ['Transporte (leva e traz)', 'Extra', 'unico', 40, 0, 'Busca e entrega em até 10 km', '#64748b']
+      ['Transporte (leva e traz)', 'Extra', 'unico', 40, 0, 'Busca e entrega em até 10 km', '#8f6f85']
     ];
     pacs.forEach((p, i) => d.pacotes.push({ id: 'p' + i, nome: p[0], categoria: p[1], cobranca: p[2], valor: p[3], dias: p[4], descricao: p[5], cor: p[6], ativo: 'sim' }));
     const nomesT = ['Mariana Costa', 'Rafael Lima', 'Juliana Martins', 'Pedro Almeida', 'Camila Rocha', 'Bruno Ferreira', 'Larissa Gomes', 'Thiago Ribeiro', 'Fernanda Dias', 'Lucas Barbosa', 'Patrícia Nunes', 'Gustavo Teixeira', 'Beatriz Cardoso', 'Diego Moreira'];
     nomesT.forEach((n, i) => d.tutores.push({ id: 't' + i, nome: n, telefone: '(65) 9' + ri(8000, 9999) + '-' + ri(1000, 9999), email: n.split(' ')[0].toLowerCase() + '@email.com', documento: '', endereco: pick(['Jardim das Américas', 'Centro Norte', 'Bosque da Saúde', 'Duque de Caxias', 'Jardim Itália', 'Goiabeiras']) + ', Cuiabá', contatoEmergencia: '', obs: '' }));
-    const caes = [['Thor', 'Golden Retriever', 'Grande', 'M', '#d4a256', '#b07d36'], ['Mel', 'Shih Tzu', 'Pequeno', 'F', '#f3e3c7', '#c9a77c'], ['Bob', 'Labrador', 'Grande', 'M', '#2b2b2b', '#1a1a1a'], ['Luna', 'Border Collie', 'Médio', 'F', '#1f2937', '#f8fafc'],
+    const caes = [['Thor', 'Golden Retriever', 'Grande', 'M', '#d4a256', '#b07d36'], ['Mel', 'Shih Tzu', 'Pequeno', 'F', '#f3e3c7', '#c9a77c'], ['Bob', 'Labrador', 'Grande', 'M', '#2b2b2b', '#1a1a1a'], ['Luna', 'Border Collie', 'Médio', 'F', '#1f2937', '#fff7fb'],
       ['Pipoca', 'Poodle', 'Pequeno', 'F', '#fafafa', '#e5e7eb'], ['Max', 'Pastor Alemão', 'Grande', 'M', '#a16207', '#1c1917'], ['Nina', 'Spitz Alemão', 'Mini', 'F', '#fb923c', '#ea580c'], ['Fred', 'Bulldog Francês', 'Pequeno', 'M', '#d6d3d1', '#78716c'],
       ['Belinha', 'Yorkshire', 'Mini', 'F', '#a8a29e', '#57534e'], ['Zeus', 'Rottweiler', 'Grande', 'M', '#1c1917', '#92400e'], ['Amora', 'Beagle', 'Médio', 'F', '#f5f5f4', '#b45309'], ['Paçoca', 'SRD (vira-lata)', 'Médio', 'M', '#c2853d', '#8a5a26'],
-      ['Lola', 'Dachshund', 'Pequeno', 'F', '#7c2d12', '#431407'], ['Simba', 'Chow Chow', 'Grande', 'M', '#f59e0b', '#d97706'], ['Maya', 'Husky Siberiano', 'Grande', 'F', '#e2e8f0', '#475569'], ['Toby', 'Lhasa Apso', 'Pequeno', 'M', '#e7d3b0', '#a8865a'],
+      ['Lola', 'Dachshund', 'Pequeno', 'F', '#7c2d12', '#431407'], ['Simba', 'Chow Chow', 'Grande', 'M', '#f59e0b', '#d97706'], ['Maya', 'Husky Siberiano', 'Grande', 'F', '#f2dbe7', '#6e4a63'], ['Toby', 'Lhasa Apso', 'Pequeno', 'M', '#e7d3b0', '#a8865a'],
       ['Kira', 'Pit Bull', 'Médio', 'F', '#9ca3af', '#4b5563'], ['Billy', 'Maltês', 'Mini', 'M', '#ffffff', '#e5e7eb']];
     caes.forEach((c, i) => d.caes.push({ id: 'c' + i, nome: c[0], tutorId: 't' + (i % nomesT.length), raca: c[1], porte: c[2], sexo: c[3],
       nascimento: addDias(H, -ri(300, 3600)), peso: { Mini: ri(2, 5), Pequeno: ri(5, 10), Médio: ri(11, 22), Grande: ri(25, 42) }[c[2]], cor: '', castrado: rnd() > .4 ? 'sim' : 'não',
       vacinas: [{ nome: 'V10', validade: addDias(H, ri(-40, 300)) }, { nome: 'Antirrábica', validade: addDias(H, ri(20, 330)) }],
       alergias: rnd() > .8 ? 'Frango' : '', medicacoes: rnd() > .85 ? 'Apoquel 1x ao dia' : '', alimentacao: pick(['Ração própria, 2x ao dia', 'Ração Premier, 3x ao dia', 'Ração do hotel, 2x ao dia']),
-      comportamento: pick(['Dócil e brincalhão', 'Tímido no início', 'Agitado, gosta de correr', 'Calmo, sociável com outros cães']), veterinario: '', fotoId: svgCao(c[4], c[5], '#eef2ff'), obs: '', ativo: 'sim' }));
+      comportamento: pick(['Dócil e brincalhão', 'Tímido no início', 'Agitado, gosta de correr', 'Calmo, sociável com outros cães']), veterinario: pick(['Clínica Patas & Cia · (65) 3322-1100', 'Dra. Camila Vet · (65) 99800-1212', '']), fotoId: svgCao(c[4], c[5], '#fce7f3'), obs: '', ativo: 'sim',
+      galeria: ['#fce7f3', '#f3e8ff', '#ffe4e6', '#e0f2fe'].slice(0, ri(1, 4)).map((f, k) => ({ id: svgCao(c[4], c[5], f), data: addDias(H, -ri(1, 200)) + 'T10:00', legenda: ['Brincando no jardim', 'Hora da soneca', 'Depois do banho', 'Passeio da tarde'][k] })),
+      anotacoes: [['Geral', 'Adora brincar com bolinha e se dá bem com outros cães.'], ['Alimentação', 'Come melhor quando a ração é umedecida com um pouco de água morna.'], ['Saúde', 'Tutor pediu para observar se coça a orelha esquerda.'], ['Comportamento', 'Fica ansioso nos primeiros minutos; um petisco ajuda na adaptação 💕'], ['Lembrete', 'Banho no dia da saída, perfume suave.']]
+        .filter(() => rnd() > .45).map(([cat, texto], k) => ({ id: 'n' + i + k, data: addDias(H, -ri(1, 90)) + 'T' + pad(ri(8, 19)) + ':' + pad(ri(0, 59)), cat, texto })) }));
     // Estadias: 12 meses de histórico, hospedados agora e reservas futuras
     let cod = 0;
     const mk = (caoI, ent, sai, status, pacI) => {
@@ -518,7 +584,7 @@ const Demo = (() => {
         entradaPrevista: ent, saidaPrevista: sai, entradaReal: status !== 'Reservada' && status !== 'Cancelada' ? ent + 'T0' + ri(7, 9) + ':' + pick(['05', '20', '40']) : '',
         saidaReal: status === 'Finalizada' ? sai + 'T1' + ri(5, 8) + ':' + pick(['10', '30', '50']) : '', qtd, valorUnit: p.valor, extras, desconto, baia: '',
         fotoEntradaId: status !== 'Reservada' && status !== 'Cancelada' ? svgCao(d.caes[caoI] && caes[caoI][4], caes[caoI][5], '#dcfce7') : '',
-        fotoSaidaId: status === 'Finalizada' ? svgCao(caes[caoI][4], caes[caoI][5], '#fce7f3') : '',
+        fotoSaidaId: status === 'Finalizada' ? svgCao(caes[caoI][4], caes[caoI][5], '#ffe4e6') : '',
         pesoEntrada: c.peso, pesoSaida: status === 'Finalizada' ? c.peso : '', condicaoEntrada: 'Bom estado geral', condicaoSaida: status === 'Finalizada' ? 'Saiu bem, banho tomado' : '',
         pertences: pick(['Coleira e guia', 'Cama, coleira e brinquedo', 'Ração (2 kg) e coleira', 'Coleira']), obsEntrada: '', obsSaida: '', obs: '', criadoEm: addDias(ent, -ri(1, 15)) };
       e.valorTotal = calcTotal(e);
@@ -605,7 +671,7 @@ const Demo = (() => {
 })();
 
 /* =========================================================================
- * PataPro — navegação, Painel, Hospedagens (reserva, check-in, check-out) e Agenda
+ * PetLove — navegação, Painel, Hospedagens (reserva, check-in, check-out) e Agenda
  * ========================================================================= */
 const MENU = [
   ['Visão geral', [['painel', 'Painel', 'fa-chart-pie'], ['previsoes', 'Previsões', 'fa-wand-magic-sparkles'], ['apresentacao', 'Apresentação', 'fa-display']]],
@@ -646,6 +712,7 @@ function irPara(id) {
   if (id === 'apresentacao') { abrirApresentacao(); return; }
   if (!TELAS[id]) id = 'painel';
   S.tela = id;
+  document.body.classList.add('animar'); clearTimeout(S._anim); S._anim = setTimeout(() => document.body.classList.remove('animar'), 1300);
   $$('.tela').forEach(t => t.classList.toggle('ativa', t.id === 'tela-' + id));
   $$('[data-tela]').forEach(b => b.classList.toggle('ativo', b.dataset.tela === id));
   try { if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id); } catch (e) {}
@@ -657,7 +724,7 @@ function renderTela() {
   if (!S.token) return;
   const el = $('#c-' + S.tela);
   if (el && RENDER[S.tela]) {
-    try { RENDER[S.tela](el); } catch (e) { console.error(e); el.innerHTML = `<div class="card"><div class="vazio-grande"><i class="fa-solid fa-bug"></i><b>Algo deu errado ao montar esta tela</b>${esc(e.message)}</div></div>`; }
+    try { RENDER[S.tela](el); if (document.body.classList.contains('animar')) animarNumeros(el); } catch (e) { console.error(e); el.innerHTML = `<div class="card"><div class="vazio-grande"><i class="fa-solid fa-bug"></i><b>Algo deu errado ao montar esta tela</b>${esc(e.message)}</div></div>`; }
   }
   const H = hoje();
   const nh = S.d.estadias.filter(e => e.status === 'Hospedado').length;
@@ -724,7 +791,7 @@ RENDER.painel = el => {
       <div class="data">${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}</div>
       <div class="frase">Hoje o hotel tem <b>${hosp.length} ${hosp.length === 1 ? 'hóspede' : 'hóspedes'}</b> em ${cap} vagas. ${cheg.length ? `São <b>${cheg.length} ${cheg.length === 1 ? 'chegada prevista' : 'chegadas previstas'}</b>` : 'Nenhuma chegada pendente'} e ${sai.length ? `<b>${sai.length} ${sai.length === 1 ? 'saída' : 'saídas'}</b>` : 'nenhuma saída'} para hoje. A receita do mês está em <b>${moeda(rec)}</b>${meta ? ` (${pct(rec / meta * 100)} da meta)` : ''}.${vencidas.length ? ` <b class="verm">${vencidas.length} hóspede(s) com vacina vencida.</b>` : ''}</div>
     </div>
-    <div class="anel">${anel(ocup, ocup >= 90 ? '#dc2626' : ocup >= 70 ? '#f59e0b' : '#2563eb')}<div class="txt"><b>Ocupação agora</b>${hosp.length} de ${cap} vagas ocupadas</div></div>
+    <div class="anel">${anel(ocup, ocup >= 90 ? '#dc2626' : ocup >= 70 ? '#f59e0b' : '#db2777')}<div class="txt"><b>Ocupação agora</b>${hosp.length} de ${cap} vagas ocupadas</div></div>
   </div>
   <div class="kpis">
     ${kpi('fa-house-chimney', 'verde', hosp.length, 'Hóspedes agora', `${cap - hosp.length} vagas livres`)}
@@ -753,21 +820,21 @@ RENDER.painel = el => {
   const meses = ultimosMeses(12);
   const r = porMes('Receita', meses), dsp = porMes('Despesa', meses);
   grafico('g-fluxo', { type: 'bar', data: { labels: meses.map(mesCurto), datasets: [
-    { label: 'Entradas', data: r, backgroundColor: '#2563eb', borderRadius: 6, maxBarThickness: 22, order: 2 },
-    { label: 'Saídas', data: dsp, backgroundColor: '#f472b6', borderRadius: 6, maxBarThickness: 22, order: 3 },
-    { label: 'Resultado', type: 'line', data: r.map((v, i) => v - dsp[i]), borderColor: '#7c3aed', backgroundColor: '#7c3aed', tension: .35, pointRadius: 3, borderWidth: 2.5, order: 1 }] },
+    { label: 'Entradas', data: r, backgroundColor: '#db2777', borderRadius: 6, maxBarThickness: 22, order: 2 },
+    { label: 'Saídas', data: dsp, backgroundColor: '#fda4af', borderRadius: 6, maxBarThickness: 22, order: 3 },
+    { label: 'Resultado', type: 'line', data: r.map((v, i) => v - dsp[i]), borderColor: '#a855f7', backgroundColor: '#a855f7', tension: .35, pointRadius: 3, borderWidth: 2.5, order: 1 }] },
     options: { plugins: { tooltip: tipMoeda, legend: { position: 'bottom' } }, scales: { y: eixoMoeda, x: { grid: { display: false } } } } });
   const dias = Array.from({ length: 14 }, (_, i) => addDias(H, i));
   const oc = dias.map(ocupacaoDia);
   grafico('g-ocup', { type: 'bar', data: { labels: dias.map(x => i0(x)), datasets: [
-    { label: 'Hóspedes', data: oc, backgroundColor: oc.map(v => v >= cap ? '#dc2626' : v >= cap * .8 ? '#f59e0b' : '#7c3aed'), borderRadius: 6, maxBarThickness: 26,
-      datalabels: { display: true, anchor: 'end', align: 'end', color: '#64748b', font: { weight: 700, size: 10 } } },
-    { label: 'Capacidade', type: 'line', data: dias.map(() => cap), borderColor: '#94a3b8', borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 }] },
+    { label: 'Hóspedes', data: oc, backgroundColor: oc.map(v => v >= cap ? '#dc2626' : v >= cap * .8 ? '#f59e0b' : '#a855f7'), borderRadius: 6, maxBarThickness: 26,
+      datalabels: { display: true, anchor: 'end', align: 'end', color: '#8f6f85', font: { weight: 700, size: 10 } } },
+    { label: 'Capacidade', type: 'line', data: dias.map(() => cap), borderColor: '#b99aae', borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, suggestedMax: cap + 2, ticks: { precision: 0 } }, x: { grid: { display: false } } }, layout: { padding: { top: 16 } } } });
   const lim = addDias(H, -90), cont = {};
   S.d.estadias.filter(e => e.status !== 'Cancelada' && dEnt(e) >= lim).forEach(e => { const p = pacoteDe(e.pacoteId); const n = p ? p.nome : 'Outro'; cont[n] = (cont[n] || 0) + 1; });
   const top = Object.entries(cont).sort((a, b) => b[1] - a[1]);
-  grafico('g-pac', { type: 'doughnut', data: { labels: top.map(x => x[0]), datasets: [{ data: top.map(x => x[1]), backgroundColor: top.map(x => (S.d.pacotes.find(p => p.nome === x[0]) || {}).cor || '#94a3b8'), borderWidth: 2, borderColor: getComputedStyle(document.body).getPropertyValue('--card') }] },
+  grafico('g-pac', { type: 'doughnut', data: { labels: top.map(x => x[0]), datasets: [{ data: top.map(x => x[1]), backgroundColor: top.map(x => (S.d.pacotes.find(p => p.nome === x[0]) || {}).cor || '#b99aae'), borderWidth: 2, borderColor: getComputedStyle(document.body).getPropertyValue('--card') }] },
     options: { cutout: '62%', plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } } } });
 };
 const i0 = iso => { const d = dataDe(iso); return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()] + ' ' + d.getDate(); };
@@ -919,7 +986,7 @@ function formEstadia(id, modo, pre) {
         const sinal = num(m.val('sinal'));
         if (!id && sinal > 0) await salvar('Lancamentos', { data: hoje(), tipo: 'Receita', categoria: categoriaReceita(pacoteDe(o.pacoteId)), descricao: (ehCheckin ? 'Hospedagem ' : 'Sinal da reserva ') + salvo.codigo + ' — ' + c.nome, valor: sinal, status: 'Pago', forma: m.val('forma'), estadiaId: salvo.id });
       });
-      m.fechar(); renderTela();
+      m.fechar(); renderTela(); if (!id) festa();
       toast(id ? 'Hospedagem atualizada.' : ehCheckin ? `Check-in de ${c.nome} feito!` : `Reserva de ${c.nome} criada.`);
     } catch (err) { /* aviso já exibido */ }
   };
@@ -954,7 +1021,7 @@ function formCheckin(id) {
         const o = Object.assign({}, e, fotos, { status: 'Hospedado', entradaReal: m.val('entradaReal') || agoraIso(), pesoEntrada: m.val('pesoEntrada'), baia: m.val('baia'), condicaoEntrada: m.val('condicaoEntrada'), pertences: m.val('pertences'), obsEntrada: m.val('obsEntrada') });
         await salvar('Estadias', o);
       });
-      m.fechar(); renderTela(); toast(`${c ? c.nome : 'Hóspede'} está hospedado! 🐶`);
+      m.fechar(); renderTela(); festa(); toast(`${c ? c.nome : 'Hóspede'} está hospedado! 🐶`);
     } catch (err) {}
   };
 }
@@ -1005,7 +1072,7 @@ function formCheckout(id) {
         if (v > 0) itens.push({ entidade: 'Lancamentos', obj: { data: (o.saidaReal || hoje()).slice(0, 10), tipo: 'Receita', categoria: categoriaReceita(p), descricao: 'Hospedagem ' + e.codigo + ' — ' + (c ? c.nome : ''), valor: v, status: 'Pago', forma: m.val('forma'), estadiaId: e.id } });
         await salvarVarios(itens);
       });
-      m.fechar(); renderTela(); toast(`Check-out de ${c ? c.nome : 'hóspede'} concluído.`);
+      m.fechar(); renderTela(); festa(); toast(`Check-out de ${c ? c.nome : 'hóspede'} concluído.`);
       setTimeout(() => detalheEstadia(id), 250);
     } catch (err) {}
   };
@@ -1088,7 +1155,7 @@ RENDER.agenda = el => {
     <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(x => `<div class="dsem">${x}</div>`).join('')}
     ${dias.map(d => {
       const oc = ocupacaoDia(d), ent = ativos.filter(e => dEnt(e) === d), sai = ativos.filter(e => dSai(e) === d && dSai(e) !== dEnt(e));
-      const p = oc / cap * 100, cor = p >= 100 ? '#dc2626' : p >= 80 ? '#f59e0b' : '#7c3aed';
+      const p = oc / cap * 100, cor = p >= 100 ? '#dc2626' : p >= 80 ? '#f59e0b' : '#a855f7';
       return `<button class="dia ${mesDe(d) !== mes ? 'fora' : ''} ${d === H ? 'hoje' : ''}" onclick="diaAgenda('${d}')">
         <span class="n"><b>${+d.slice(8)}</b>${oc ? `<span class="chip" style="--c:${cor};--bg:transparent">${oc}/${cap}</span>` : ''}</span>
         <span class="ocup"><span style="width:${Math.min(100, p)}%;background:${cor}"></span></span>
@@ -1122,7 +1189,7 @@ function acaoRapida() {
 }
 
 /* =========================================================================
- * PataPro — Cães, Tutores, Pacotes, Entradas e saídas, Orçamento, Previsões, Configurações
+ * PetLove — Cães, Tutores, Pacotes, Entradas e saídas, Orçamento, Previsões, Configurações
  * ========================================================================= */
 const VACINAS = ['V8/V10', 'Antirrábica', 'Gripe (tosse dos canis)', 'Giárdia'];
 
@@ -1137,9 +1204,14 @@ RENDER.caes = el => {
       const t = tutorDe(c.tutorId), aqui = S.d.estadias.some(e => e.caoId === c.id && e.status === 'Hospedado');
       const prox = S.d.estadias.filter(e => e.caoId === c.id && e.status === 'Reservada').sort((a, b) => dEnt(a).localeCompare(dEnt(b)))[0];
       const venc = vacinasVencidas(c);
-      return `<button class="cao-card card-3d" onclick="detalheCao('${c.id}')"><div class="top">${avatar(c, 'g', aqui)}<div style="min-width:0"><div class="nm">${esc(c.nome)}</div><div class="rc">${esc(c.raca || 'SRD')} · ${esc(c.porte || '')}${c.nascimento ? ' · ' + idade(c.nascimento) : ''}</div></div></div>
-        <div class="info">${aqui ? '<span class="chip" style="--c:var(--verde);--bg:var(--verdebg)">No hotel agora</span>' : ''}${prox ? `<span class="chip" style="--c:var(--azul);--bg:var(--azulbg)">Reserva ${fDataC(dEnt(prox))}</span>` : ''}${venc.length ? '<span class="chip" style="--c:var(--verm);--bg:var(--vermbg)">Vacina vencida</span>' : ''}${c.alergias ? '<span class="chip" style="--c:var(--ambar);--bg:var(--ambarbg)">Alergia</span>' : ''}${c.medicacoes ? '<span class="chip" style="--c:var(--viol);--bg:var(--violbg)">Medicação</span>' : ''}${!sim(c.ativo) && c.ativo ? '<span class="chip">Inativo</span>' : ''}</div>
-        <div class="tut"><i class="fa-solid fa-user"></i>${esc(t ? t.nome : 'Sem tutor')}${t && t.telefone ? ` · ${esc(t.telefone)}` : ''}</div></button>`;
+      const nNotas = (c.anotacoes || []).length, nFotos = (c.galeria || []).length;
+      return `<button class="cao-card card-3d" onclick="perfilCao('${c.id}')">
+        <div class="capa">${c.fotoId ? imgFoto(c.fotoId, c.nome) : `<span class="ini">${esc(iniciais(c.nome))}</span>`}
+          <div class="marcas">${aqui ? '<span class="chip" style="--c:var(--verde)">No hotel</span>' : ''}${prox ? `<span class="chip" style="--c:var(--azul)">Reserva ${fDataC(dEnt(prox))}</span>` : ''}${venc.length ? '<span class="chip" style="--c:var(--verm)">Vacina vencida</span>' : ''}${c.alergias ? '<span class="chip" style="--c:var(--ambar)">Alergia</span>' : ''}${!sim(c.ativo) && c.ativo ? '<span class="chip">Inativo</span>' : ''}</div>
+          <span class="sexo" style="color:${c.sexo === 'F' ? '#ec4899' : '#8b5cf6'}"><i class="fa-solid ${c.sexo === 'F' ? 'fa-venus' : 'fa-mars'}"></i></span></div>
+        <div class="cc"><div class="nm">${esc(c.nome)}</div><div class="rc">${esc(c.raca || 'SRD')} · ${esc(c.porte || '')}${c.nascimento ? ' · ' + idade(c.nascimento) : ''}</div>
+          <div class="fl peq mut" style="gap:12px"><span><i class="fa-solid fa-note-sticky"></i> ${nNotas} anotaç${nNotas === 1 ? 'ão' : 'ões'}</span><span><i class="fa-solid fa-images"></i> ${nFotos} foto${nFotos === 1 ? '' : 's'}</span></div>
+          <div class="tut"><i class="fa-solid fa-user"></i>${esc(t ? t.nome : 'Sem tutor')}${t && t.telefone ? ` · ${esc(t.telefone)}` : ''}</div></div></button>`;
     }).join('')}</div>` : `<div class="vazio-grande"><i class="fa-solid fa-dog"></i><b>Nenhum cão encontrado</b>Cadastre o primeiro hóspede pelo botão “Novo cão”.</div>`;
   } else {
     const lista = S.d.tutores.filter(t => !q || [t.nome, t.telefone, t.email].join(' ').toLowerCase().includes(q)).sort((a, b) => a.nome.localeCompare(b.nome));
@@ -1161,7 +1233,7 @@ function formCao(id, cb) {
   const tutores = S.d.tutores.slice().sort((a, b) => a.nome.localeCompare(b.nome));
   const m = modal({ titulo: id ? 'Editar ' + esc(c.nome) : 'Novo cão', sub: 'Ficha do hóspede: dados, saúde e cuidados', icone: 'fa-dog', cor: 'viol', tam: 'lg',
     corpo: `<form class="form" onsubmit="return false">
-      <div>${caixaFoto('fotoId', 'Foto do cão', c.fotoId, 'Foto de perfil para identificar o hóspede')}</div>
+      <div>${caixaFoto('fotoId', 'Foto de perfil', c.fotoId, 'JPG ou PNG · toque para tirar ou escolher')}</div>
       <div class="form" style="grid-template-columns:1fr 1fr;align-content:start">
         ${campo('Nome', 'nome', c.nome, { req: true, full: true })}${campo('Raça', 'raca', c.raca, { ph: 'SRD', attr: 'list="racas"' })}${campo('Porte', 'porte', c.porte, { opcoes: PORTES })}
         ${campo('Sexo', 'sexo', c.sexo, { opcoes: [['M', 'Macho'], ['F', 'Fêmea']] })}${campo('Nascimento', 'nascimento', c.nascimento, { tipo: 'date' })}
@@ -1197,34 +1269,216 @@ function formCao(id, cb) {
         o.castrado = m.val('castrado');
         return salvar('Caes', o);
       });
-      m.fechar(); renderTela(); toast(`${salvo.nome} ${id ? 'atualizado' : 'cadastrado'}!`);
+      m.fechar(); renderTela(); toast(`${salvo.nome} ${id ? 'atualizado' : 'cadastrado'}!`); if (!id) festa();
       if (cb) cb(salvo);
     } catch (err) {}
   };
 }
 
-function detalheCao(id) {
-  const c = caoDe(id), t = tutorDe(c.tutorId);
-  const es = S.d.estadias.filter(e => e.caoId === id).sort((a, b) => dEnt(b).localeCompare(dEnt(a)));
-  const val = es.filter(e => e.status !== 'Cancelada');
-  const gasto = soma(S.d.lancamentos.filter(l => l.tipo === 'Receita' && val.some(e => e.id === l.estadiaId)), l => l.valor);
-  const diarias = soma(val.filter(e => e.status === 'Finalizada'), e => Math.max(1, difDias(dEnt(e), dSai(e))));
-  const d = (l, v) => `<div class="det"><span>${l}</span><b>${v || '—'}</b></div>`;
-  const m = modal({ titulo: esc(c.nome), sub: `${esc(c.raca || 'SRD')} · ${esc(c.porte || '')} · ${c.sexo === 'F' ? 'Fêmea' : 'Macho'}${c.nascimento ? ' · ' + idade(c.nascimento) : ''}`, icone: 'fa-dog', cor: 'viol', tam: 'lg',
-    corpo: `<div class="fl" style="gap:16px;align-items:flex-start;flex-wrap:wrap">${avatar(c, 'xg')}<div style="flex:1;min-width:220px">
-        <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">${kpi('fa-house-chimney', 'azul', val.length, 'Hospedagens')}${kpi('fa-moon', 'viol', diarias, 'Diárias')}${kpi('fa-sack-dollar', 'verde', moedaK(gasto), 'Total pago')}</div></div></div>
-      <div class="g g2" style="margin-top:14px;gap:14px"><div><div class="campo"><span>Tutor</span></div><div class="det-grid">${d('Nome', esc(t && t.nome))}${d('Telefone', esc(t && t.telefone))}${d('E-mail', esc(t && t.email))}${d('Emergência', esc(t && t.contatoEmergencia))}</div>
-        <div class="campo" style="margin-top:12px"><span>Saúde e cuidados</span></div><div class="det-grid">${d('Peso', c.peso ? esc(c.peso) + ' kg' : '')}${d('Castrado', sim(c.castrado) ? 'Sim' : 'Não')}${d('Alergias', esc(c.alergias))}${d('Medicações', esc(c.medicacoes))}${d('Alimentação', esc(c.alimentacao))}${d('Comportamento', esc(c.comportamento))}</div>
-        <div class="campo" style="margin-top:12px"><span>Vacinas</span></div><div class="fl fl-w">${(c.vacinas || []).map(v => `<span class="chip" style="--c:${v.validade < hoje() ? 'var(--verm)' : 'var(--verde)'};--bg:${v.validade < hoje() ? 'var(--vermbg)' : 'var(--verdebg)'}">${esc(v.nome)} · ${fData(v.validade)}</span>`).join('') || '<span class="mut peq">Nenhuma vacina registrada.</span>'}</div></div>
-      <div><div class="campo"><span>Histórico de hospedagens</span></div><div class="card"><div class="lista" style="max-height:340px;overflow:auto">${es.map(e => itemEstadia(e)).join('') || vazio('Ainda não se hospedou.', 'fa-minus')}</div></div></div></div>`,
-    rodape: `<button class="btn btn-verm btn-p esq" id="b-exc"><i class="fa-solid fa-trash"></i></button><button class="btn btn-sec" onclick="gerarPdfDireto('ficha',{caoId:'${id}'})"><i class="fa-solid fa-file-pdf"></i><span class="so-desk">Ficha PDF</span></button><button class="btn btn-sec" onclick="fecharTopo();formCao('${id}')"><i class="fa-solid fa-pen"></i><span class="so-desk">Editar</span></button><button class="btn btn-pri" onclick="fecharTopo();formEstadia(null,null,{caoId:'${id}'})"><i class="fa-solid fa-calendar-plus"></i>Reservar</button>` });
-  m.el.addEventListener('click', ev => { if (ev.target.closest('.item')) m.fechar(); }, true);
-  m.q('#b-exc').onclick = async () => {
-    if (es.length) return toast('Este cão tem hospedagens. Desative o cadastro em “Editar” em vez de excluir.', 'aviso');
-    if (!(await confirmar('Excluir cão', `Excluir a ficha de ${esc(c.nome)}? Esta ação não pode ser desfeita.`, 'Excluir'))) return;
-    try { await comCarga('Excluindo', '', () => excluir('Caes', id)); m.fechar(); renderTela(); toast('Cadastro excluído.'); } catch (err) {}
-  };
+/* =========================================================================
+ * PERFIL DO CÃO — organizado por tópicos, com anotações e galeria de fotos
+ * ========================================================================= */
+const CAT_NOTAS = { Geral: ['fa-note-sticky', 'azul'], 'Saúde': ['fa-heart-pulse', 'verm'], Comportamento: ['fa-face-smile', 'viol'], 'Alimentação': ['fa-bowl-food', 'ambar'], Lembrete: ['fa-bell', 'ciano'] };
+const topico = (ic, cor, titulo, inner, dir) => `<div class="topico" style="--c:${CORES[cor][0]};--bg:${CORES[cor][1]}"><h4><span class="ic"><i class="fa-solid ${ic}"></i></span>${titulo}${dir ? `<span class="dir">${dir}</span>` : ''}</h4>${inner}</div>`;
+const lin = (l, v) => `<div class="lin"><span>${l}</span><b>${v === undefined || v === null || v === '' ? '<span class="mut" style="font-weight:600">—</span>' : v}</b></div>`;
+function statusVacina(v) {
+  const d = difDias(hoje(), v.validade);
+  if (d < 0) return ['Vencida há ' + Math.abs(d) + ' dia(s)', 'verm'];
+  if (d <= 30) return ['Vence em ' + d + ' dia(s)', 'ambar'];
+  return ['Em dia', 'verde'];
 }
+function notaHtml(n, idCao, compacta) {
+  const [ic, cor] = CAT_NOTAS[n.cat] || CAT_NOTAS.Geral;
+  return `<div class="nota" style="--c:${CORES[cor][0]};--bg:${CORES[cor][1]}"><div class="nh"><span class="chip" style="--c:${CORES[cor][0]}"><i class="fa-solid ${ic}"></i> ${esc(n.cat || 'Geral')}</span>${fDataHora(n.data)}
+    ${compacta ? '' : `<button title="Excluir anotação" data-exc-nota="${esc(n.id)}"><i class="fa-solid fa-trash-can"></i></button>`}</div><p>${esc(n.texto)}</p></div>`;
+}
+function fotosDoCao(c) {
+  const g = (Array.isArray(c.galeria) ? c.galeria : []).map(f => ({ id: f.id, leg: f.legenda || '', data: f.data, tipo: 'galeria' }));
+  const h = [];
+  S.d.estadias.filter(e => e.caoId === c.id).sort((a, b) => dEnt(b).localeCompare(dEnt(a))).forEach(e => {
+    if (e.fotoEntradaId) h.push({ id: e.fotoEntradaId, leg: 'Chegada · ' + e.codigo + ' · ' + fData(dEnt(e)), tipo: 'hosp' });
+    if (e.fotoSaidaId) h.push({ id: e.fotoSaidaId, leg: 'Saída · ' + e.codigo + ' · ' + fData(dSai(e)), tipo: 'hosp' });
+  });
+  return { g, h };
+}
+function perfilCao(id, abaInicial) {
+  if (!caoDe(id)) return;
+  const P = { aba: abaInicial || 'resumo', filtro: 'Todas', cat: 'Geral' };
+  const m = modal({ titulo: '', tam: 'lg xl perfil', rodape: false, corpo: '' });
+  const corpo = m.q('.modal-c');
+  const desenhar = () => {
+    const c = caoDe(id); if (!c) return m.fechar();
+    const t = tutorDe(c.tutorId);
+    const es = S.d.estadias.filter(e => e.caoId === id).sort((a, b) => dEnt(b).localeCompare(dEnt(a)));
+    const val = es.filter(e => e.status !== 'Cancelada');
+    const gasto = soma(S.d.lancamentos.filter(l => l.tipo === 'Receita' && val.some(e => e.id === l.estadiaId)), l => l.valor);
+    const diarias = soma(val.filter(e => e.status !== 'Reservada'), e => Math.max(1, difDias(dEnt(e), dSai(e))));
+    const notas = (Array.isArray(c.anotacoes) ? c.anotacoes : []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const { g: gal, h: fotosH } = fotosDoCao(c);
+    const aqui = es.find(e => e.status === 'Hospedado');
+    const venc = vacinasVencidas(c);
+    const ultima = val.filter(e => e.status === 'Finalizada')[0];
+    const abas = [['resumo', 'fa-paw', 'Resumo'], ['saude', 'fa-heart-pulse', 'Saúde'], ['rotina', 'fa-bowl-food', 'Rotina e comportamento'],
+      ['notas', 'fa-note-sticky', 'Anotações', notas.length], ['fotos', 'fa-images', 'Fotos', gal.length + fotosH.length], ['hosp', 'fa-house-chimney', 'Hospedagens', es.length], ['tutor', 'fa-user', 'Tutor']];
+    let html = '';
+    if (P.aba === 'resumo') {
+      html = `<div class="pf-stats">${[['Hospedagens', val.length, 'azul'], ['Diárias', diarias, 'viol'], ['Total pago', moedaK(gasto), 'verde'], ['Última visita', ultima ? fDataC(dSai(ultima)) : '—', 'rosa']]
+        .map(([l, v, cor]) => `<div class="pf-stat" style="--c:${CORES[cor][0]};--bg:${CORES[cor][1]}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="pf-grade" style="margin-top:16px">
+        ${topico('fa-id-card', 'azul', 'Informações básicas', lin('Nome', esc(c.nome)) + lin('Raça', esc(c.raca || 'SRD')) + lin('Porte', esc(c.porte)) + lin('Sexo', c.sexo === 'F' ? 'Fêmea' : 'Macho') + lin('Nascimento', c.nascimento ? fData(c.nascimento) + ' · ' + idade(c.nascimento) : '') + lin('Peso', c.peso ? esc(c.peso) + ' kg' : '') + lin('Cor / sinais', esc(c.cor)) + lin('Castrado', sim(c.castrado) ? 'Sim' : 'Não'))}
+        ${topico('fa-triangle-exclamation', 'ambar', 'Cuidados importantes', lin('Alergias', c.alergias ? `<span class="verm">${esc(c.alergias)}</span>` : 'Nenhuma') + lin('Medicações', esc(c.medicacoes) || 'Nenhuma') + lin('Alimentação', esc(c.alimentacao)) + lin('Comportamento', esc(c.comportamento)) + lin('Vacinas', venc.length ? `<span class="verm">${venc.length} vencida(s)</span>` : (c.vacinas || []).length ? '<span class="verde">Em dia</span>' : ''))}
+        ${topico('fa-note-sticky', 'viol', 'Últimas anotações', notas.length ? `<div style="padding-top:12px">${notas.slice(0, 2).map(n => notaHtml(n, id, true)).join('')}</div>` : '<div class="vazio-t">Nenhuma anotação ainda.</div>', `<button class="btn btn-sec btn-p" data-aba="notas">Ver todas</button>`)}
+        ${topico('fa-images', 'rosa', 'Fotos recentes', gal.length ? `<div class="galeria" style="grid-template-columns:repeat(4,minmax(0,1fr))">${gal.slice(-4).reverse().map(f => `<div class="gal-item" data-ver="${esc(f.id)}">${imgFoto(f.id)}</div>`).join('')}</div>` : '<div class="vazio-t">Nenhuma foto na galeria.</div>', `<button class="btn btn-sec btn-p" data-aba="fotos">Galeria</button>`)}
+        ${c.obs ? `<div class="full">${topico('fa-comment-dots', 'ciano', 'Observações gerais', `<div class="txt">${esc(c.obs)}</div>`)}</div>` : ''}
+      </div>
+      <div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn btn-verm btn-p" id="pf-exc"><i class="fa-solid fa-trash"></i>Excluir cadastro</button></div>`;
+    } else if (P.aba === 'saude') {
+      const vac = (c.vacinas || []).slice().sort((a, b) => String(a.validade).localeCompare(String(b.validade)));
+      const pesos = val.filter(e => e.pesoEntrada).slice(0, 6);
+      html = `<div class="pf-grade">
+        ${topico('fa-syringe', 'verde', 'Vacinas', vac.length ? vac.map(v => { const [txt, cor] = statusVacina(v); return `<div class="vac"><span class="nm">${esc(v.nome)}</span><span class="mut peq">${fData(v.validade)}</span><span class="st" style="--c:${CORES[cor][0]};--bg:${CORES[cor][1]}">${txt}</span></div>`; }).join('') : '<div class="vazio-t">Nenhuma vacina registrada. Use “Editar” para incluir.</div>')}
+        ${topico('fa-kit-medical', 'verm', 'Saúde', lin('Alergias', esc(c.alergias) || 'Nenhuma') + lin('Medicações', esc(c.medicacoes) || 'Nenhuma') + lin('Veterinário', esc(c.veterinario)) + lin('Castrado', sim(c.castrado) ? 'Sim' : 'Não') + lin('Peso cadastrado', c.peso ? esc(c.peso) + ' kg' : ''))}
+        ${topico('fa-weight-scale', 'azul', 'Peso nas hospedagens', pesos.length ? pesos.map(e => lin(fData(dEnt(e)), esc(e.pesoEntrada) + ' kg' + (e.pesoSaida ? ' → ' + esc(e.pesoSaida) + ' kg' : ''))).join('') : '<div class="vazio-t">Sem registros de peso.</div>')}
+        ${topico('fa-notes-medical', 'viol', 'Anotações de saúde', notas.filter(n => n.cat === 'Saúde').length ? `<div style="padding-top:12px">${notas.filter(n => n.cat === 'Saúde').slice(0, 4).map(n => notaHtml(n, id, true)).join('')}</div>` : '<div class="vazio-t">Nenhuma anotação de saúde.</div>')}
+      </div>`;
+    } else if (P.aba === 'rotina') {
+      const ultPert = val.find(e => e.pertences);
+      html = `<div class="pf-grade">
+        ${topico('fa-bowl-food', 'ambar', 'Alimentação', `<div class="txt">${esc(c.alimentacao) || '<span class="mut">Não informada.</span>'}</div>`)}
+        ${topico('fa-face-smile', 'viol', 'Comportamento', `<div class="txt">${esc(c.comportamento) || '<span class="mut">Não informado.</span>'}</div>`)}
+        ${topico('fa-suitcase', 'ciano', 'Pertences habituais', `<div class="txt">${ultPert ? esc(ultPert.pertences) + `<div class="mut peq" style="margin-top:4px">na hospedagem ${esc(ultPert.codigo)}</div>` : '<span class="mut">Nenhum registro.</span>'}</div>`)}
+        ${topico('fa-comment-dots', 'azul', 'Observações gerais', `<div class="txt">${esc(c.obs) || '<span class="mut">Sem observações.</span>'}</div>`)}
+        <div class="full">${topico('fa-lightbulb', 'rosa', 'Anotações de rotina', notas.filter(n => ['Comportamento', 'Alimentação', 'Lembrete'].includes(n.cat)).length ? `<div style="padding-top:12px">${notas.filter(n => ['Comportamento', 'Alimentação', 'Lembrete'].includes(n.cat)).slice(0, 6).map(n => notaHtml(n, id, true)).join('')}</div>` : '<div class="vazio-t">Nenhuma anotação de comportamento, alimentação ou lembrete.</div>')}</div>
+      </div>`;
+    } else if (P.aba === 'notas') {
+      const filtradas = notas.filter(n => P.filtro === 'Todas' || n.cat === P.filtro);
+      html = `<div class="pf-grade">
+        <div>${topico('fa-pen-to-square', 'azul', 'Nova anotação', `<div class="notas-form"><div class="cat-notas">${Object.entries(CAT_NOTAS).map(([k, [ic, cor]]) => `<button type="button" data-cat="${k}" class="${P.cat === k ? 'ativo' : ''}" style="--c:${CORES[cor][0]};--bg:${CORES[cor][1]}"><i class="fa-solid ${ic}"></i>${k}</button>`).join('')}</div>
+          <textarea id="pf-nota" placeholder="Ex.: Comeu bem hoje, brincou com a Luna e dormiu cedo 💕" maxlength="2000"></textarea>
+          <button class="btn btn-pri" id="pf-salvar-nota" type="button"><i class="fa-solid fa-heart"></i>Salvar anotação</button></div>`)}</div>
+        <div>${topico('fa-list', 'viol', 'Anotações', `<div class="notas-form" style="padding-bottom:4px"><div class="cat-notas">${['Todas'].concat(Object.keys(CAT_NOTAS)).map(k => `<button type="button" data-filtro="${k}" class="${P.filtro === k ? 'ativo' : ''}" style="--c:var(--azul);--bg:var(--azulbg)">${k} <span class="mut">${k === 'Todas' ? notas.length : notas.filter(n => n.cat === k).length}</span></button>`).join('')}</div></div>
+          ${filtradas.length ? filtradas.map(n => notaHtml(n, id)).join('') : '<div class="vazio-t">Nenhuma anotação nesta categoria.</div>'}`)}</div>
+      </div>`;
+    } else if (P.aba === 'fotos') {
+      html = `${topico('fa-images', 'rosa', 'Galeria ' + (c.sexo === 'F' ? 'da ' : 'do ') + esc(c.nome), `<div class="galeria">
+          <label class="gal-up"><i class="fa-solid fa-cloud-arrow-up"></i><b>Adicionar fotos</b><small>JPG ou PNG · várias de uma vez</small><input type="file" id="pf-up" accept="image/jpeg,image/jpg,image/png,image/webp" multiple></label>
+          ${gal.slice().reverse().map(f => `<div class="gal-item" data-ver="${esc(f.id)}" tabindex="0">${imgFoto(f.id)}${f.id === c.fotoId ? '<span class="perfil">Foto de perfil</span>' : ''}${f.leg ? `<span class="leg">${esc(f.leg)}</span>` : ''}
+            <div class="ac"><button title="Usar como foto de perfil" data-perfil="${esc(f.id)}"><i class="fa-solid fa-user-check"></i></button><button title="Legenda" data-leg="${esc(f.id)}"><i class="fa-solid fa-pen"></i></button><button title="Remover da galeria" data-tira="${esc(f.id)}"><i class="fa-solid fa-trash-can"></i></button></div></div>`).join('')}
+        </div>`, `<span class="peq mut">${gal.length} foto(s)</span>`)}
+        <div style="margin-top:16px">${topico('fa-camera', 'viol', 'Fotos das hospedagens', fotosH.length ? `<div class="galeria">${fotosH.map(f => `<div class="gal-item" data-ver="${esc(f.id)}">${imgFoto(f.id)}<span class="leg">${esc(f.leg)}</span></div>`).join('')}</div>` : '<div class="vazio-t">As fotos de chegada e saída aparecem aqui automaticamente.</div>')}</div>`;
+    } else if (P.aba === 'hosp') {
+      html = topico('fa-house-chimney', 'azul', 'Histórico de hospedagens', `<div class="lista">${es.map(e => itemEstadia(e)).join('') || '<div class="vazio-t">Ainda não se hospedou.</div>'}</div>`, `<button class="btn btn-pri btn-p" id="pf-reservar2"><i class="fa-solid fa-plus"></i>Reservar</button>`);
+    } else if (P.aba === 'tutor') {
+      const outros = t ? S.d.caes.filter(x => x.tutorId === t.id && x.id !== id) : [];
+      const zap = t && t.telefone ? String(t.telefone).replace(/\D/g, '') : '';
+      html = `<div class="pf-grade">
+        ${topico('fa-user', 'azul', 'Tutor responsável', t ? lin('Nome', esc(t.nome)) + lin('Telefone', esc(t.telefone)) + lin('E-mail', esc(t.email)) + lin('CPF', esc(t.documento)) + lin('Endereço', esc(t.endereco)) + lin('Emergência', esc(t.contatoEmergencia)) : '<div class="vazio-t">Sem tutor vinculado.</div>',
+          t ? `<button class="btn btn-sec btn-p" id="pf-ed-tutor"><i class="fa-solid fa-pen"></i>Editar</button>` : '')}
+        <div class="g" style="gap:16px">
+          ${t ? topico('fa-comments', 'verde', 'Contato rápido', `<div class="notas-form">${zap ? `<a class="btn btn-verde" href="https://wa.me/${zap.length <= 11 ? '55' + zap : zap}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>WhatsApp · ${esc(t.telefone)}</a>` : ''}${t.email ? `<a class="btn btn-sec" href="mailto:${esc(t.email)}"><i class="fa-solid fa-envelope"></i>${esc(t.email)}</a>` : ''}${!zap && !t.email ? '<span class="mut peq">Sem contatos cadastrados.</span>' : ''}</div>`) : ''}
+          ${topico('fa-dog', 'viol', 'Outros cães do tutor', outros.length ? `<div class="notas-form" style="flex-direction:row;flex-wrap:wrap">${outros.map(o => `<button class="btn btn-sec" data-outro="${o.id}">${esc(o.nome)}</button>`).join('')}</div>` : '<div class="vazio-t">Nenhum outro cão.</div>')}
+        </div>
+      </div>`;
+    }
+    corpo.innerHTML = `<div class="pf-banner"><button class="fechar" data-fechar aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="pf-topo"><div class="pf-foto" ${c.fotoId ? `data-ver="${esc(c.fotoId)}"` : ''}>${c.fotoId ? imgFoto(c.fotoId, c.nome) : `<span class="ini">${esc(iniciais(c.nome))}</span>`}</div>
+        <div class="pf-id"><div class="pf-nome">${esc(c.nome)} <i class="fa-solid ${c.sexo === 'F' ? 'fa-venus' : 'fa-mars'}" style="font-size:18px;color:${c.sexo === 'F' ? '#ec4899' : '#8b5cf6'}"></i></div>
+          <div class="pf-sub">${esc(c.raca || 'SRD')} · ${esc(c.porte || '')}${c.nascimento ? ' · ' + idade(c.nascimento) : ''}${t ? ' · tutor ' + esc(t.nome) : ''}</div>
+          <div class="pf-chips">${aqui ? `<span class="st" style="--c:var(--verde);--bg:var(--verdebg)">No hotel · baia ${esc(aqui.baia || '—')}</span>` : ''}${venc.length ? '<span class="st" style="--c:var(--verm);--bg:var(--vermbg)">Vacina vencida</span>' : ''}${c.alergias ? '<span class="st" style="--c:var(--ambar);--bg:var(--ambarbg)">Alergia</span>' : ''}${c.medicacoes ? '<span class="st" style="--c:var(--viol);--bg:var(--violbg)">Medicação</span>' : ''}${!sim(c.ativo) && c.ativo ? '<span class="st">Inativo</span>' : ''}</div></div>
+        <div class="pf-acoes"><button class="btn btn-sec" id="pf-pdf"><i class="fa-solid fa-file-pdf"></i><span class="so-desk">Ficha PDF</span></button><button class="btn btn-sec" id="pf-editar"><i class="fa-solid fa-pen"></i>Editar</button><button class="btn btn-pri" id="pf-reservar"><i class="fa-solid fa-calendar-plus"></i>Reservar</button></div></div>
+      <nav class="pf-abas">${abas.map(([k, ic, txt, n]) => `<button class="${P.aba === k ? 'ativo' : ''}" data-aba="${k}"><i class="fa-solid ${ic}"></i>${txt}${n !== undefined ? ` <span class="n">${n}</span>` : ''}</button>`).join('')}</nav>
+      <div class="pf-conteudo">${html}</div>`;
+    ligar(c, gal.concat(fotosH));
+  };
+  const salvarCao = async (c, titulo) => { await comCarga(titulo || 'Salvando', 'Gravando na planilha...', () => salvar('Caes', c)); renderTela(); };
+  const ligar = (c, todasFotos) => {
+    const q = s => corpo.querySelector(s), qa = s => Array.from(corpo.querySelectorAll(s));
+    qa('[data-aba]').forEach(b => b.onclick = () => { P.aba = b.dataset.aba; desenhar(); const a = corpo.querySelector('.pf-abas'); if (a && corpo.parentElement.scrollTop > a.offsetTop) corpo.parentElement.scrollTop = a.offsetTop; });
+    qa('[data-ver]').forEach(el => el.onclick = ev => { if (ev.target.closest('.ac')) return; const lista = todasFotos.length ? todasFotos : [{ id: el.dataset.ver, leg: c.nome }]; const i = Math.max(0, lista.findIndex(f => f.id === el.dataset.ver)); abrirLightbox(lista.map(f => ({ src: fotoSrc(f.id, 1600), id: f.id, leg: f.leg || c.nome })), i); });
+    q('#pf-editar').onclick = () => formCao(id, () => desenhar());
+    q('#pf-reservar').onclick = () => { m.fechar(); formEstadia(null, null, { caoId: id }); };
+    if (q('#pf-reservar2')) q('#pf-reservar2').onclick = q('#pf-reservar').onclick;
+    q('#pf-pdf').onclick = () => { m.fechar(); gerarPdfDireto('ficha', { caoId: id }); };
+    if (q('#pf-ed-tutor')) q('#pf-ed-tutor').onclick = () => formTutor(c.tutorId, () => desenhar());
+    qa('[data-outro]').forEach(b => b.onclick = () => { m.fechar(); perfilCao(b.dataset.outro); });
+    if (q('#pf-exc')) q('#pf-exc').onclick = async () => {
+      if (S.d.estadias.some(e => e.caoId === id)) return toast('Este cão tem hospedagens. Desative o cadastro em “Editar” em vez de excluir.', 'aviso');
+      if (!(await confirmar('Excluir cão', `Excluir a ficha de ${esc(c.nome)}? Esta ação não pode ser desfeita.`, 'Excluir'))) return;
+      try { await comCarga('Excluindo', '', () => excluir('Caes', id)); m.fechar(); renderTela(); toast('Cadastro excluído.'); } catch (err) {}
+    };
+    // Anotações
+    qa('[data-cat]').forEach(b => b.onclick = () => { P.cat = b.dataset.cat; qa('[data-cat]').forEach(x => x.classList.toggle('ativo', x === b)); });
+    qa('[data-filtro]').forEach(b => b.onclick = () => { P.filtro = b.dataset.filtro; desenhar(); });
+    if (q('#pf-salvar-nota')) q('#pf-salvar-nota').onclick = async ev => {
+      const texto = q('#pf-nota').value.trim();
+      if (!texto) return toast('Escreva a anotação.', 'aviso');
+      const novo = JSON.parse(JSON.stringify(c));
+      novo.anotacoes = [{ id: uid(), data: agoraIso(), cat: P.cat, texto }].concat(Array.isArray(c.anotacoes) ? c.anotacoes : []);
+      try { await salvarCao(novo, 'Salvando anotação'); festa(ev); toast('Anotação salva.'); desenhar(); } catch (e) {}
+    };
+    qa('[data-exc-nota]').forEach(b => b.onclick = async () => {
+      if (!(await confirmar('Excluir anotação', 'Excluir esta anotação?', 'Excluir'))) return;
+      const novo = JSON.parse(JSON.stringify(c));
+      novo.anotacoes = (novo.anotacoes || []).filter(n => n.id !== b.dataset.excNota);
+      try { await salvarCao(novo); toast('Anotação excluída.'); desenhar(); } catch (e) {}
+    });
+    // Galeria
+    if (q('#pf-up')) q('#pf-up').onchange = async ev => {
+      const arqs = Array.from(ev.target.files || []).filter(f => /^image\/(jpe?g|png|webp)$/i.test(f.type));
+      if (!arqs.length) return toast('Escolha imagens JPG ou PNG.', 'aviso');
+      const novo = JSON.parse(JSON.stringify(c));
+      novo.galeria = Array.isArray(novo.galeria) ? novo.galeria : [];
+      try {
+        await comCarga('Enviando fotos', '', async () => {
+          for (let i = 0; i < arqs.length; i++) {
+            $('#carr-desc').textContent = `Foto ${i + 1} de ${arqs.length}...`;
+            const url = await comprimir(arqs[i], 1600, .85);
+            const r = await chamar('foto', { base64: url, nome: (c.nome || 'cao') + '_galeria_' + hoje() + '_' + (i + 1) });
+            S.fotoCache[r.id] = url;
+            novo.galeria.push({ id: r.id, data: agoraIso(), legenda: '' });
+          }
+          if (!novo.fotoId && novo.galeria[0]) novo.fotoId = novo.galeria[0].id;
+          await salvar('Caes', novo);
+        });
+        renderTela(); festa(); toast(arqs.length + ' foto(s) adicionada(s) à galeria!'); desenhar();
+      } catch (e) {}
+    };
+    qa('[data-perfil]').forEach(b => b.onclick = async () => { const novo = Object.assign({}, c, { fotoId: b.dataset.perfil }); try { await salvarCao(novo); toast('Foto de perfil atualizada.'); desenhar(); } catch (e) {} });
+    qa('[data-tira]').forEach(b => b.onclick = async () => {
+      if (!(await confirmar('Remover foto', 'Remover esta foto da galeria? (O arquivo continua no seu Google Drive.)', 'Remover'))) return;
+      const novo = JSON.parse(JSON.stringify(c));
+      novo.galeria = (novo.galeria || []).filter(f => f.id !== b.dataset.tira);
+      if (novo.fotoId === b.dataset.tira) novo.fotoId = novo.galeria.length ? novo.galeria[novo.galeria.length - 1].id : '';
+      try { await salvarCao(novo); toast('Foto removida.'); desenhar(); } catch (e) {}
+    });
+    qa('[data-leg]').forEach(b => b.onclick = () => {
+      const f = (c.galeria || []).find(x => x.id === b.dataset.leg);
+      const mm = modal({ titulo: 'Legenda da foto', icone: 'fa-pen', tam: 'sm', corpo: `<div class="form" style="grid-template-columns:1fr">${campo('Legenda', 'leg', f ? f.legenda : '', { ph: 'Ex.: Brincando no jardim' })}</div>`,
+        rodape: '<button class="btn btn-sec" data-fechar>Cancelar</button><button class="btn btn-pri" id="lg-ok">Salvar</button>' });
+      mm.q('#lg-ok').onclick = async () => { const novo = JSON.parse(JSON.stringify(c)); (novo.galeria || []).forEach(x => { if (x.id === b.dataset.leg) x.legenda = mm.val('leg'); }); try { await salvarCao(novo); mm.fechar(); desenhar(); } catch (e) {} };
+    });
+  };
+  desenhar();
+}
+const detalheCao = id => perfilCao(id);
+
+/* ---------- Visualizador de fotos ---------- */
+const LB = { lista: [], i: 0 };
+function abrirLightbox(lista, i) { LB.lista = lista; LB.i = i || 0; $('#lightbox').classList.remove('oculto'); lbMostrar(); }
+function lbMostrar() {
+  const f = LB.lista[LB.i]; if (!f) return;
+  const img = $('#lb-img'); img.src = f.src; img.dataset.fid = f.id || ''; delete img.dataset.tentou; img.onerror = () => fotoFalhou(img);
+  $('#lb-leg').textContent = (f.leg || '') + (LB.lista.length > 1 ? `  ·  ${LB.i + 1} de ${LB.lista.length}` : '');
+  $$('#lightbox .lb-n').forEach(b => b.style.display = LB.lista.length > 1 ? '' : 'none');
+}
+function lbIr(d) { LB.i = (LB.i + d + LB.lista.length) % LB.lista.length; lbMostrar(); }
+function fecharLightbox() { $('#lightbox').classList.add('oculto'); }
+document.addEventListener('keydown', ev => {
+  if ($('#lightbox').classList.contains('oculto')) return;
+  if (ev.key === 'Escape') { fecharLightbox(); ev.stopImmediatePropagation(); }
+  if (ev.key === 'ArrowRight') lbIr(1);
+  if (ev.key === 'ArrowLeft') lbIr(-1);
+}, true);
 
 function formTutor(id, cb) {
   const t = id ? Object.assign({}, tutorDe(id)) : {};
@@ -1258,7 +1512,7 @@ RENDER.pacotes = el => {
   el.innerHTML = `<div class="card"><div class="barra-f"><div class="seg">${cats.map(c => `<button class="${cat === c ? 'ativo' : ''}" onclick="S.f.pacCat='${c}';renderTela()">${c} <span class="n">${c === 'Todas' ? S.d.pacotes.length : S.d.pacotes.filter(p => p.categoria === c).length}</span></button>`).join('')}</div>
     <span class="peq mut" style="margin-left:auto"><i class="fa-solid fa-pen" style="font-size:10px"></i> Toque no preço para editar direto no cartão</span></div>
     <div style="padding:14px"><div class="pacotes">${lista.map(p => { const [n, r] = vendas(p.id); return `
-      <div class="pac card-3d ${sim(p.ativo) ? '' : 'inativo'}" style="--c:${esc(p.cor || '#2563eb')}">
+      <div class="pac card-3d ${sim(p.ativo) ? '' : 'inativo'}" style="--c:${esc(p.cor || '#db2777')}">
         <div class="topo-p"><div class="fl entre"><span class="cat">${esc(p.categoria)}</span>${sim(p.ativo) ? '' : '<span class="chip">Inativo</span>'}</div><h3>${esc(p.nome)}</h3>
           <div class="preco"><span class="rs">R$</span><span class="vl celula-ed" contenteditable="true" inputmode="decimal" spellcheck="false" data-pac="${p.id}" title="Clique para editar o valor">${num(p.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span><span class="un">${unidade(p.cobranca)}${p.cobranca === 'pacote' && num(p.dias) ? ' · ' + num(p.dias) + ' dias' : ''}</span></div></div>
         <div class="desc">${esc(p.descricao || '')}</div>
@@ -1286,7 +1540,7 @@ function formPacote(id) {
       ${campo('Categoria', 'categoria', p.categoria, { opcoes: ['Hospedagem', 'Day Care', 'Extra'] })}${campo('Forma de cobrança', 'cobranca', p.cobranca, { opcoes: [['diaria', 'Por diária'], ['pacote', 'Pacote fechado'], ['unico', 'Por serviço (valor único)']] })}
       ${campo('Valor (R$)', 'valor', p.valor, { tipo: 'number', req: true })}${campo('Dias incluídos', 'dias', p.dias, { tipo: 'number', passo: '1', ajuda: 'Para pacotes fechados (ex.: 7)' })}
       ${campo('Descrição / o que inclui', 'descricao', p.descricao, { tipo: 'textarea', full: true })}
-      <label class="campo"><span>Cor</span><input type="color" name="cor" value="${esc(p.cor || '#2563eb')}" style="padding:4px;height:40px"></label>
+      <label class="campo"><span>Cor</span><input type="color" name="cor" value="${esc(p.cor || '#db2777')}" style="padding:4px;height:40px"></label>
       <label class="tg" style="align-self:end"><input type="checkbox" name="ativo" ${sim(p.ativo) ? 'checked' : ''}> Disponível para venda</label></form>`,
     rodape: `${id ? '<button class="btn btn-verm btn-p esq" id="b-exc"><i class="fa-solid fa-trash"></i></button>' : ''}<button class="btn btn-sec" data-fechar>Cancelar</button><button class="btn btn-pri" id="b-ok"><i class="fa-solid fa-check"></i>Salvar</button>` });
   m.q('#b-ok').onclick = async () => {
@@ -1357,7 +1611,7 @@ RENDER.financeiro = el => {
   grafico('g-desp', { type: 'doughnut', data: { labels: dp.map(x => x[0]), datasets: [{ data: dp.map(x => x[1]), backgroundColor: PALETA.slice().reverse().concat(PALETA), borderWidth: 2, borderColor: getComputedStyle(document.body).getPropertyValue('--card') }] },
     options: { cutout: '60%', plugins: { legend: { position: 'right', labels: { font: { size: 10.5 } } }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + moeda(c.parsed) } } } } });
   grafico('g-rec', { type: 'bar', data: { labels: rc.map(x => x[0]), datasets: [{ label: 'Entradas', data: rc.map(x => x[1]), backgroundColor: '#059669', borderRadius: 6, maxBarThickness: 22,
-    datalabels: { display: true, anchor: 'end', align: 'end', formatter: v => moedaK(v), color: '#64748b', font: { size: 10, weight: 700 } } }] },
+    datalabels: { display: true, anchor: 'end', align: 'end', formatter: v => moedaK(v), color: '#8f6f85', font: { size: 10, weight: 700 } } }] },
     options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: tipMoeda }, scales: { x: Object.assign({ grace: '25%' }, eixoMoeda), y: { grid: { display: false } } } } });
 };
 async function alternarPago(id) {
@@ -1416,7 +1670,7 @@ RENDER.orcamento = el => {
     const ehR = tipo === 'Receita';
     return `<div class="tab-wrap"><table class="tb"><thead><tr><th>Categoria</th><th class="num">Previsto</th><th class="num">Realizado</th><th style="width:28%" class="so-desk">Execução</th><th class="num">Diferença</th></tr></thead><tbody>${L.map(l => {
       const p = l.prev ? l.real / l.prev * 100 : (l.real ? 100 : 0), dif = l.real - l.prev;
-      const cor = ehR ? (p >= 100 ? '#059669' : p >= 70 ? '#2563eb' : '#f59e0b') : (p > 100 ? '#dc2626' : p >= 85 ? '#f59e0b' : '#059669');
+      const cor = ehR ? (p >= 100 ? '#059669' : p >= 70 ? '#db2777' : '#f59e0b') : (p > 100 ? '#dc2626' : p >= 85 ? '#f59e0b' : '#059669');
       return `<tr><td><b style="font-weight:600">${esc(l.cat)}</b></td><td class="num"><input class="inp-mini" type="number" step="0.01" inputmode="decimal" value="${l.prev || ''}" placeholder="0,00" data-orc="${esc(tipo)}|${esc(l.cat)}"></td><td class="num">${moeda(l.real)}</td>
         <td class="so-desk"><div class="fl"><div class="trilho" style="flex:1;--c:${cor}"><span style="width:${Math.min(100, p)}%"></span></div><span class="peq tnum" style="width:42px;text-align:right;color:${cor};font-weight:700">${l.prev ? pct(p) : '—'}</span></div></td>
         <td class="num" style="color:${(ehR ? dif >= 0 : dif <= 0) ? 'var(--verde)' : 'var(--verm)'};font-weight:700">${dif >= 0 ? '+' : '−'} ${moeda(Math.abs(dif))}</td></tr>`;
@@ -1430,8 +1684,8 @@ RENDER.orcamento = el => {
   $$('[data-orc]', el).forEach(inp => inp.addEventListener('change', () => { const [t, c] = inp.dataset.orc.split('|'); orcSalvar(mes, t, c, num(inp.value)); }));
   const D = lin.filter(l => l.tipo === 'Despesa' && (l.prev || l.real));
   grafico('g-orc', { type: 'bar', data: { labels: D.map(l => l.cat.length > 16 ? l.cat.slice(0, 15) + '…' : l.cat), datasets: [
-    { label: 'Previsto', data: D.map(l => l.prev), backgroundColor: '#cbd5e1', borderRadius: 5, maxBarThickness: 20 },
-    { label: 'Realizado', data: D.map(l => l.real), backgroundColor: D.map(l => l.prev && l.real > l.prev ? '#dc2626' : '#2563eb'), borderRadius: 5, maxBarThickness: 20 }] },
+    { label: 'Previsto', data: D.map(l => l.prev), backgroundColor: '#ecd0e0', borderRadius: 5, maxBarThickness: 20 },
+    { label: 'Realizado', data: D.map(l => l.real), backgroundColor: D.map(l => l.prev && l.real > l.prev ? '#dc2626' : '#db2777'), borderRadius: 5, maxBarThickness: 20 }] },
     options: { plugins: { tooltip: tipMoeda, legend: { position: 'bottom' } }, scales: { y: eixoMoeda, x: { grid: { display: false } } } } });
 };
 async function orcSalvar(mes, tipo, cat, valor) {
@@ -1506,7 +1760,7 @@ RENDER.previsoes = el => {
   <div class="g g-12" style="align-items:start">
     <div class="card">${cardH('fa-chart-line', 'azul', 'Receita: histórico e projeção', '12 meses realizados + 4 meses previstos')}<div class="card-c"><div class="grafico alto"><canvas id="g-prev"></canvas></div></div></div>
     <div class="card">${cardH('fa-bullseye', 'verde', 'Meta do mês', meta ? 'Meta de ' + moeda(meta) + ' (ajuste em Configurações)' : 'Defina a meta em Configurações')}<div class="card-c">
-      <div class="meta-gauge">${gauge(pm, pm >= 100 ? '#059669' : pm >= 75 ? '#2563eb' : '#f59e0b')}<div class="valor"><b>${meta ? pct(pm) : '—'}</b><span>da meta, se a previsão se confirmar</span></div></div>
+      <div class="meta-gauge">${gauge(pm, pm >= 100 ? '#059669' : pm >= 75 ? '#db2777' : '#f59e0b')}<div class="valor"><b>${meta ? pct(pm) : '—'}</b><span>da meta, se a previsão se confirmar</span></div></div>
       <div class="resumo" style="margin-top:12px"><div class="ln"><span>Já recebido</span><b>${moeda(P.realizadoMes)}</b></div><div class="ln"><span>A receber de hospedagens do mês</span><b>${moeda(P.confirmMes)}</b></div><div class="ln tot"><span>Fechamento previsto</span><b>${moeda(P.fechamento)}</b></div></div>
       <div class="peq mut" style="margin-top:10px">${meta ? (P.fechamento >= meta ? '<b class="verde">No ritmo para bater a meta.</b>' : `Faltam <b>${moeda(meta - P.fechamento)}</b> — cerca de ${Math.ceil((meta - P.fechamento) / Math.max(1, P.ticket))} hospedagem(ns) a mais no ticket médio.`) : ''}</div></div></div>
   </div>
@@ -1518,14 +1772,14 @@ RENDER.previsoes = el => {
   </div>`;
   const lab = P.hist.concat(P.futuros).map(mesCurto), nh = P.hist.length;
   grafico('g-prev', { type: 'bar', data: { labels: lab, datasets: [
-    { label: 'Receita realizada', data: P.r.concat(P.futuros.map(() => null)), backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 22, order: 3 },
-    { label: 'Já reservado', data: P.hist.map(() => null).concat(P.futuros.map((m, i) => i === 0 ? P.realizadoMes + P.confirmMes : P.confirm[i])), backgroundColor: 'rgba(124,58,237,.35)', borderColor: '#7c3aed', borderWidth: 1.5, borderRadius: 5, maxBarThickness: 22, order: 3 },
-    { label: 'Previsão', type: 'line', data: P.hist.map((m, i) => i === nh - 1 ? P.r[i] : null).concat(P.prev), borderColor: '#db2777', backgroundColor: '#db2777', borderDash: [6, 5], pointRadius: 4, tension: .3, borderWidth: 2.5, order: 1, spanGaps: true },
-    { label: 'Despesas', type: 'line', data: P.d.concat(P.futuros.map(() => P.despMedia)), borderColor: '#94a3b8', backgroundColor: '#94a3b8', pointRadius: 0, tension: .3, borderWidth: 1.5, order: 2 }] },
+    { label: 'Receita realizada', data: P.r.concat(P.futuros.map(() => null)), backgroundColor: '#db2777', borderRadius: 5, maxBarThickness: 22, order: 3 },
+    { label: 'Já reservado', data: P.hist.map(() => null).concat(P.futuros.map((m, i) => i === 0 ? P.realizadoMes + P.confirmMes : P.confirm[i])), backgroundColor: 'rgba(168,85,247,.35)', borderColor: '#a855f7', borderWidth: 1.5, borderRadius: 5, maxBarThickness: 22, order: 3 },
+    { label: 'Previsão', type: 'line', data: P.hist.map((m, i) => i === nh - 1 ? P.r[i] : null).concat(P.prev), borderColor: '#f43f5e', backgroundColor: '#f43f5e', borderDash: [6, 5], pointRadius: 4, tension: .3, borderWidth: 2.5, order: 1, spanGaps: true },
+    { label: 'Despesas', type: 'line', data: P.d.concat(P.futuros.map(() => P.despMedia)), borderColor: '#b99aae', backgroundColor: '#b99aae', pointRadius: 0, tension: .3, borderWidth: 1.5, order: 2 }] },
     options: { plugins: { tooltip: tipMoeda, legend: { position: 'bottom' } }, scales: { y: eixoMoeda, x: { grid: { display: false } } } } });
   grafico('g-oc30', { type: 'bar', data: { labels: P.dias30.map(fDataC), datasets: [
-    { label: 'Hóspedes', data: P.oc30, backgroundColor: P.oc30.map(v => v >= P.cap ? '#dc2626' : v >= P.cap * .8 ? '#f59e0b' : '#7c3aed'), borderRadius: 4, maxBarThickness: 16 },
-    { label: 'Capacidade', type: 'line', data: P.dias30.map(() => P.cap), borderColor: '#94a3b8', borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 }] },
+    { label: 'Hóspedes', data: P.oc30, backgroundColor: P.oc30.map(v => v >= P.cap ? '#dc2626' : v >= P.cap * .8 ? '#f59e0b' : '#a855f7'), borderRadius: 4, maxBarThickness: 16 },
+    { label: 'Capacidade', type: 'line', data: P.dias30.map(() => P.cap), borderColor: '#b99aae', borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, suggestedMax: P.cap + 2, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } } } } });
 };
 
@@ -1567,7 +1821,7 @@ function cardConexao() {
   const st = demo ? ['Modo demonstração', 'ambar', 'fa-flask'] : pers ? ['Planilha personalizada (este aparelho)', 'viol', 'fa-plug-circle-check'] : ['Planilha do hotel conectada', 'verde', 'fa-plug-circle-check'];
   return `<div class="card" id="cx-card">${cardH('fa-database', st[1], 'Conexão com a planilha', 'Banco de dados do sistema (Google Sheets + Apps Script)', `<span class="st" style="margin-left:auto;--c:${CORES[st[1]][0]};--bg:${CORES[st[1]][1]}">${demo ? 'Demo' : 'Online'}</span>`)}
     <div class="card-c" style="display:flex;flex-direction:column;gap:10px">
-      <div class="peq" style="color:var(--tx2)"><b>${st[0]}.</b> ${demo ? 'Os dados são fictícios e nada é gravado.' : 'Tudo o que é cadastrado aqui é gravado nas abas da planilha; as fotos vão para a pasta <b>PataPro - Fotos</b> do Drive.'}</div>
+      <div class="peq" style="color:var(--tx2)"><b>${st[0]}.</b> ${demo ? 'Os dados são fictícios e nada é gravado.' : 'Tudo o que é cadastrado aqui é gravado nas abas da planilha; as fotos vão para a pasta <b>PetLove - Fotos</b> do Drive.'}</div>
       ${!demo && pl ? `<div class="det"><span>Planilha</span><b>${esc(pl.nome || '')}</b>${pl.url ? ` · <a href="${esc(pl.url)}" target="_blank" rel="noopener">Abrir no Google Sheets <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:10px"></i></a>` : ''}</div>` : ''}
       <label class="campo"><span>URL do App da Web (Apps Script)</span>
         <div class="fl"><input id="cx-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" value="${esc(demo ? '' : apiUrl())}" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;font-family:ui-monospace,Menlo,monospace;font-size:12px">
@@ -1590,7 +1844,7 @@ function ligarConexao() {
   $('#cx-testar').onclick = async () => {
     const url = inp.value.trim(); if (!url) return msg('Informe a URL.', 'erro');
     msg('Testando...', 'carregando');
-    try { const r = await testarApi(url); msg(`API do PataPro v${esc(r.versao)} respondeu em ${r.ms} ms.`, 'ok'); }
+    try { const r = await testarApi(url); msg(`API do PetLove v${esc(r.versao)} respondeu em ${r.ms} ms.`, 'ok'); }
     catch (e) { msg(esc(e.message), 'erro'); }
   };
   const reconectar = async (nova, texto) => {
@@ -1624,13 +1878,13 @@ function ligarConexao() {
 }
 
 /* =========================================================================
- * PataPro — Relatórios em PDF (html2pdf) e Modo Apresentação
+ * PetLove — Relatórios em PDF (html2pdf) e Modo Apresentação
  * ========================================================================= */
 const MODELOS = [
-  ['gerencial', 'fa-chart-pie', '#2563eb', 'Relatório gerencial', 'Ocupação, receitas, despesas e pacotes do período'],
+  ['gerencial', 'fa-chart-pie', '#db2777', 'Relatório gerencial', 'Ocupação, receitas, despesas e pacotes do período'],
   ['financeiro', 'fa-wallet', '#059669', 'Entradas e saídas', 'Fluxo de caixa detalhado por categoria'],
-  ['hospedes', 'fa-dog', '#7c3aed', 'Hóspedes e cuidados', 'Lista para a equipe: baia, alimentação, remédios'],
-  ['comprovante', 'fa-camera', '#db2777', 'Comprovante de hospedagem', 'Fotos de chegada e saída, valores e assinatura'],
+  ['hospedes', 'fa-dog', '#a855f7', 'Hóspedes e cuidados', 'Lista para a equipe: baia, alimentação, remédios'],
+  ['comprovante', 'fa-camera', '#f43f5e', 'Comprovante de hospedagem', 'Fotos de chegada e saída, valores e assinatura'],
   ['orcamento', 'fa-file-invoice-dollar', '#f59e0b', 'Orçamento para cliente', 'Proposta com pacote, datas e valores'],
   ['ficha', 'fa-id-card', '#0891b2', 'Ficha do cão', 'Dados, saúde e histórico do hóspede']
 ];
@@ -1683,7 +1937,8 @@ async function prepararFotos() {
   const ids = [];
   const e = S.idx.estadia[REL.estadiaId], c = caoDe(REL.caoId);
   if (e) ids.push(e.fotoEntradaId, e.fotoSaidaId, (caoDe(e.caoId) || {}).fotoId);
-  if (c) ids.push(c.fotoId);
+  if (c) { ids.push(c.fotoId); (c.galeria || []).slice(-8).forEach(f => ids.push(f.id)); }
+  if (e) { const ce = caoDe(e.caoId); if (ce) ids.push(ce.fotoId); }
   if (S.f.relModelo === 'hospedes') S.d.estadias.filter(x => x.status === 'Hospedado').forEach(x => ids.push((caoDe(x.caoId) || {}).fotoId));
   const faltam = ids.filter(id => id && !String(id).startsWith('data:') && !S.fotoCache[id]);
   for (const id of [...new Set(faltam)]) { try { S.fotoCache[id] = await chamar('fotoBase64', { id }); } catch (err) {} }
@@ -1740,7 +1995,7 @@ function gerarPdfDireto(modelo, o) {
 /* ---------- Peças do documento ---------- */
 function relCab(titulo, filtros) {
   const c = S.d.config;
-  return `<div class="rel-cab"><div class="rel-marca"><div class="lg"><i class="fa-solid fa-paw"></i></div><div><div class="nome">Pata<span>Pro</span></div><div class="sub">${esc(c.nomeHotel || '')}</div></div></div>
+  return `<div class="rel-cab"><div class="rel-marca"><div class="lg">${logoSvg('lgR')}</div><div><div class="nome">Pet<span>Love</span></div><div class="sub">${esc(c.nomeHotel || '')}</div></div></div>
     <div class="rel-cab-dir"><b>${esc(c.nomeHotel || '')}</b><br>${[c.documento, c.telefone].filter(Boolean).map(esc).join(' · ')}<br>${esc(c.endereco || '')}</div></div><div class="rel-faixa"></div>
     <div class="rel-h1">${titulo}</div><div class="rel-filtros">${filtros.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join('')}<span>Emitido em: <b>${fData(hoje())} às ${fHora(agoraIso())}</b></span></div>
     ${REL.obs ? `<div class="rel-obs" style="margin-top:12px">${esc(REL.obs)}</div>` : ''}`;
@@ -1757,7 +2012,7 @@ function relHb(itens, cor, fmt) {
 }
 function relFecho(a, b) {
   return `<div class="rel-fecho rel-avoid"><div class="rel-assin"><div class="linha">${a[0]}</div><div class="cargo">${a[1]}</div></div><div class="rel-assin"><div class="linha">${b[0]}</div><div class="cargo">${b[1]}</div></div></div>
-    <div class="rel-nota">${esc(cfg('rodapeRelatorio') || '')} · Documento gerado pelo PataPro</div>`;
+    <div class="rel-nota">${esc(cfg('rodapeRelatorio') || '')} · Documento gerado pelo PetLove</div>`;
 }
 const stRel = st => { const s = ST_EST[st] || ST_PAG[st] || ST_PAG['—']; return `<span class="rel-st" style="color:${s.hex};background:${s.hex}1a">${st}</span>`; };
 
@@ -1776,19 +2031,19 @@ const DOCS = {
     const diarias = soma(ests, e => { const a = dEnt(e) < de ? de : dEnt(e), b = dSai(e) > ate ? addDias(ate, 1) : dSai(e); return Math.max(e.status === 'Finalizada' || a !== b ? 1 : 1, difDias(a, b)); });
     const meses = []; for (let m = mesDe(de); m <= mesDe(ate); m = addMes(m, 1)) meses.push(m);
     const mr = porMes('Receita', meses), md = porMes('Despesa', meses), mx = Math.max(1, ...mr, ...md);
-    const cont = {}; ests.forEach(e => { const p = pacoteDe(e.pacoteId); const k = p ? p.nome : 'Outro'; cont[k] = cont[k] || [0, 0, p ? p.cor : '#94a3b8']; cont[k][0]++; cont[k][1] += num(e.valorTotal); });
+    const cont = {}; ests.forEach(e => { const p = pacoteDe(e.pacoteId); const k = p ? p.nome : 'Outro'; cont[k] = cont[k] || [0, 0, p ? p.cor : '#b99aae']; cont[k][0]++; cont[k][1] += num(e.valorTotal); });
     const pacs = Object.entries(cont).sort((a, b) => b[1][1] - a[1][1]);
     const porte = {}; ests.forEach(e => { const c = caoDe(e.caoId); const k = (c && c.porte) || 'N/I'; porte[k] = (porte[k] || 0) + 1; });
     return relCab('Relatório gerencial', [['Período', fData(de) + ' a ' + fData(ate)], ['Capacidade', cap + ' vagas']]) +
-      relTit('fa-gauge-high', '#2563eb', 'Indicadores do período') +
-      relKpis([['Hospedagens', ests.length, diarias + ' diárias', '#2563eb'], ['Ocupação média', pct(ocMed / cap * 100), ocMed.toFixed(1).replace('.', ',') + ' cães/dia', '#7c3aed'], ['Receitas', moeda(rec), 'ticket ' + moeda(ests.length ? soma(ests, e => e.valorTotal) / ests.length : 0), '#059669'], ['Resultado', moeda(rec - desp), 'despesas ' + moeda(desp), rec - desp >= 0 ? '#0f172a' : '#dc2626']]) +
+      relTit('fa-gauge-high', '#db2777', 'Indicadores do período') +
+      relKpis([['Hospedagens', ests.length, diarias + ' diárias', '#db2777'], ['Ocupação média', pct(ocMed / cap * 100), ocMed.toFixed(1).replace('.', ',') + ' cães/dia', '#a855f7'], ['Receitas', moeda(rec), 'ticket ' + moeda(ests.length ? soma(ests, e => e.valorTotal) / ests.length : 0), '#059669'], ['Resultado', moeda(rec - desp), 'despesas ' + moeda(desp), rec - desp >= 0 ? '#34102e' : '#dc2626']]) +
       `<div class="rel-g2 rel-avoid" style="margin-top:10px"><div class="rel-card"><h4>Receitas × despesas por mês</h4><div class="sub">Azul: receitas · Rosa: despesas</div>
-        <div class="rel-cols">${meses.map((m, i) => `<div><div class="b" style="height:${mr[i] / mx * 100}%;background:#2563eb"></div><div class="b" style="height:${md[i] / mx * 100}%;background:#f472b6"></div></div>`).join('')}</div>
+        <div class="rel-cols">${meses.map((m, i) => `<div><div class="b" style="height:${mr[i] / mx * 100}%;background:#db2777"></div><div class="b" style="height:${md[i] / mx * 100}%;background:#fda4af"></div></div>`).join('')}</div>
         <div class="rel-cols-l">${meses.map(m => `<span>${mesCurto(m)}</span>`).join('')}</div></div>
-        <div class="rel-card"><h4>Pacotes vendidos</h4><div class="sub">Por valor no período</div>${relHb(pacs.slice(0, 7).map(([k, v]) => [k, v[1], v[2]]), '#2563eb', moedaK)}</div></div>
-      <div class="rel-g2 rel-avoid" style="margin-top:10px"><div class="rel-card"><h4>Hóspedes por porte</h4><div class="sub">Quantidade de hospedagens</div>${relHb(PORTES.concat(['N/I']).filter(p => porte[p]).map((p, i) => [p, porte[p], PALETA[i]]), '#7c3aed')}</div>
-        <div class="rel-card"><h4>Despesas por categoria</h4><div class="sub">Total no período</div>${relHb(Object.entries(L.filter(l => l.tipo === 'Despesa').reduce((g, l) => (g[l.categoria] = (g[l.categoria] || 0) + num(l.valor), g), {})).sort((a, b) => b[1] - a[1]).slice(0, 7), '#db2777', moedaK)}</div></div>` +
-      relTit('fa-list', '#7c3aed', 'Hospedagens do período', ests.length + ' registro(s)') +
+        <div class="rel-card"><h4>Pacotes vendidos</h4><div class="sub">Por valor no período</div>${relHb(pacs.slice(0, 7).map(([k, v]) => [k, v[1], v[2]]), '#db2777', moedaK)}</div></div>
+      <div class="rel-g2 rel-avoid" style="margin-top:10px"><div class="rel-card"><h4>Hóspedes por porte</h4><div class="sub">Quantidade de hospedagens</div>${relHb(PORTES.concat(['N/I']).filter(p => porte[p]).map((p, i) => [p, porte[p], PALETA[i]]), '#a855f7')}</div>
+        <div class="rel-card"><h4>Despesas por categoria</h4><div class="sub">Total no período</div>${relHb(Object.entries(L.filter(l => l.tipo === 'Despesa').reduce((g, l) => (g[l.categoria] = (g[l.categoria] || 0) + num(l.valor), g), {})).sort((a, b) => b[1] - a[1]).slice(0, 7), '#f43f5e', moedaK)}</div></div>` +
+      relTit('fa-list', '#a855f7', 'Hospedagens do período', ests.length + ' registro(s)') +
       relTab('52px 1.3fr 1.3fr 92px 74px 76px', ['Código', 'Cão / tutor', 'Pacote', 'Período', 'Situação', '>Valor'], ests.sort((a, b) => dEnt(a).localeCompare(dEnt(b))).map(e => {
         const c = caoDe(e.caoId), t = tutorDe(e.tutorId), p = pacoteDe(e.pacoteId);
         return [`<b class="num">${esc(e.codigo)}</b>`, `<b>${esc(c ? c.nome : '')}</b><br><span class="mut">${esc(t ? t.nome : '')}</span>`, esc(p ? p.nome : ''), `${fDataC(dEnt(e))} → ${fDataC(dSai(e))}`, stRel(e.status), '>' + moeda(e.valorTotal)];
@@ -1805,10 +2060,10 @@ const DOCS = {
     let saldo = 0;
     return relCab('Entradas e saídas', [['Período', fData(de) + ' a ' + fData(ate)], ['Lançamentos', L.length]]) +
       relTit('fa-scale-balanced', '#059669', 'Resumo do caixa') +
-      relKpis([['Entradas', moeda(soma(R, l => l.valor)), R.length + ' lançamento(s)', '#059669'], ['Saídas', moeda(soma(D, l => l.valor)), D.length + ' lançamento(s)', '#dc2626'], ['Saldo', moeda(soma(R, l => l.valor) - soma(D, l => l.valor)), 'entradas − saídas', '#0f172a'], ['Contas a pagar', moeda(pend), 'despesas pendentes', '#f59e0b']]) +
+      relKpis([['Entradas', moeda(soma(R, l => l.valor)), R.length + ' lançamento(s)', '#059669'], ['Saídas', moeda(soma(D, l => l.valor)), D.length + ' lançamento(s)', '#dc2626'], ['Saldo', moeda(soma(R, l => l.valor) - soma(D, l => l.valor)), 'entradas − saídas', '#34102e'], ['Contas a pagar', moeda(pend), 'despesas pendentes', '#f59e0b']]) +
       `<div class="rel-g2 rel-avoid" style="margin-top:10px"><div class="rel-card"><h4>Entradas por categoria</h4><div class="sub">&nbsp;</div>${relHb(ag(R), '#059669', moedaK)}</div><div class="rel-card"><h4>Saídas por categoria</h4><div class="sub">&nbsp;</div>${relHb(ag(D), '#dc2626', moedaK)}</div></div>
-       <div class="rel-g2 rel-avoid" style="margin-top:10px"><div class="rel-card"><h4>Recebimentos por forma de pagamento</h4><div class="sub">&nbsp;</div>${relHb(formas, '#2563eb', moedaK)}</div><div class="rel-card"><h4>Margem</h4><div class="sub">Resultado sobre as entradas</div><div style="font-size:30px;font-weight:900;letter-spacing:-.03em">${soma(R, l => l.valor) ? pct((soma(R, l => l.valor) - soma(D, l => l.valor)) / soma(R, l => l.valor) * 100) : '—'}</div></div></div>` +
-      relTit('fa-list', '#2563eb', 'Lançamentos', L.length + ' registro(s)') +
+       <div class="rel-g2 rel-avoid" style="margin-top:10px"><div class="rel-card"><h4>Recebimentos por forma de pagamento</h4><div class="sub">&nbsp;</div>${relHb(formas, '#db2777', moedaK)}</div><div class="rel-card"><h4>Margem</h4><div class="sub">Resultado sobre as entradas</div><div style="font-size:30px;font-weight:900;letter-spacing:-.03em">${soma(R, l => l.valor) ? pct((soma(R, l => l.valor) - soma(D, l => l.valor)) / soma(R, l => l.valor) * 100) : '—'}</div></div></div>` +
+      relTit('fa-list', '#db2777', 'Lançamentos', L.length + ' registro(s)') +
       relTab('58px 1.8fr 1fr 64px 80px 82px', ['Data', 'Descrição', 'Categoria', 'Situação', '>Valor', '>Saldo'], L.map(l => {
         const v = (l.tipo === 'Receita' ? 1 : -1) * num(l.valor); saldo += v;
         return [fDataC(l.data), esc(l.descricao || l.categoria) + (l.forma ? `<br><span class="mut">${esc(l.forma)}</span>` : ''), esc(l.categoria), stRel(l.status === 'Pago' ? 'Pago' : 'Pendente'), `><b style="color:${v >= 0 ? '#059669' : '#dc2626'}">${v >= 0 ? '+' : '−'} ${moeda(Math.abs(v))}</b>`, '>' + moeda(saldo)];
@@ -1817,13 +2072,13 @@ const DOCS = {
   hospedes() {
     const h = S.d.estadias.filter(e => e.status === 'Hospedado').sort((a, b) => (num(a.baia) || 999) - (num(b.baia) || 999));
     return relCab('Hóspedes e cuidados', [['Data', fData(hoje())], ['Hospedados', h.length + ' de ' + capacidade()]]) +
-      relTit('fa-dog', '#7c3aed', 'Quem está no hotel', h.length + ' cão(es)') +
+      relTit('fa-dog', '#a855f7', 'Quem está no hotel', h.length + ' cão(es)') +
       relTab('36px 34px 1.1fr 1.4fr 1.4fr 62px', ['Baia', '', 'Cão / tutor', 'Alimentação e comportamento', 'Saúde (alergias, remédios)', 'Saída'], h.map(e => {
         const c = caoDe(e.caoId) || {}, t = tutorDe(e.tutorId) || {};
         return [`<b class="num">${esc(e.baia || '—')}</b>`, fotoPdf(c.fotoId) ? `<img src="${fotoPdf(c.fotoId)}" style="width:30px;height:30px;border-radius:8px;object-fit:cover">` : '', `<b>${esc(c.nome || '')}</b> <span class="mut">${esc(c.porte || '')}</span><br><span class="mut">${esc(t.nome || '')} · ${esc(t.telefone || '')}</span>`,
           `${esc(c.alimentacao || '—')}<br><span class="mut">${esc(c.comportamento || '')}</span>`, `${c.alergias ? `<b style="color:#dc2626">Alergia: ${esc(c.alergias)}</b><br>` : ''}${esc(c.medicacoes || 'Sem medicação')}${e.obsEntrada ? `<br><span class="mut">${esc(e.obsEntrada)}</span>` : ''}`, `<b>${fDataC(dSai(e))}</b>`];
       }), 'Nenhum hóspede no momento.') +
-      relTit('fa-right-to-bracket', '#2563eb', 'Chegadas previstas hoje') +
+      relTit('fa-right-to-bracket', '#db2777', 'Chegadas previstas hoje') +
       relTab('60px 1.4fr 1.4fr 1fr', ['Código', 'Cão', 'Tutor', 'Saída prevista'], S.d.estadias.filter(e => e.status === 'Reservada' && dEnt(e) <= hoje()).map(e => [esc(e.codigo), `<b>${esc((caoDe(e.caoId) || {}).nome || '')}</b>`, esc((tutorDe(e.tutorId) || {}).nome || ''), fData(dSai(e))]), 'Nenhuma chegada pendente.') +
       relFecho(['Cuidador do turno', 'Assinatura'], ['Responsável', esc(cfg('responsavel') || '')]);
   },
@@ -1831,19 +2086,37 @@ const DOCS = {
     const e = S.idx.estadia[REL.estadiaId];
     if (!e) return relCab('Comprovante de hospedagem', []) + '<div class="rel-vazio" style="margin-top:14px">Selecione uma hospedagem.</div>';
     const c = caoDe(e.caoId) || {}, t = tutorDe(e.tutorId) || {}, p = pacoteDe(e.pacoteId) || {};
-    const pags = S.d.lancamentos.filter(l => l.estadiaId === e.id && l.tipo === 'Receita');
+    const pags = S.d.lancamentos.filter(l => l.estadiaId === e.id && l.tipo === 'Receita').sort((a, b) => String(a.data).localeCompare(String(b.data)));
+    const pago = pagoDe(e), saldo = Math.max(0, num(e.valorTotal) - pago);
     const dd = (l, v) => `<div><span>${l}</span><b>${v || '—'}</b></div>`;
-    return relCab('Comprovante de hospedagem · ' + esc(e.codigo), [['Hóspede', esc(c.nome || '')], ['Tutor', esc(t.nome || '')], ['Situação', e.status]]) +
-      relTit('fa-camera', '#db2777', 'Registro fotográfico') +
-      `<div class="rel-fotos rel-avoid"><div class="rel-foto"><div class="img">${fotoPdf(e.fotoEntradaId) ? `<img src="${fotoPdf(e.fotoEntradaId)}">` : 'Sem foto de chegada'}</div><div class="lg"><b style="color:#059669">Chegada</b><span>${fDataHora(e.entradaReal || e.entradaPrevista)}</span></div></div>
-        <div class="rel-foto"><div class="img">${fotoPdf(e.fotoSaidaId) ? `<img src="${fotoPdf(e.fotoSaidaId)}">` : 'Sem foto de saída'}</div><div class="lg"><b style="color:#db2777">Saída</b><span>${e.saidaReal ? fDataHora(e.saidaReal) : 'Prevista ' + fData(e.saidaPrevista)}</span></div></div></div>` +
-      relTit('fa-dog', '#7c3aed', 'Dados da hospedagem') +
-      `<div class="rel-dados rel-avoid">${dd('Cão', esc(c.nome) + ' · ' + esc(c.raca || 'SRD'))}${dd('Porte / peso', esc(c.porte || '') + (e.pesoEntrada ? ' · ' + esc(e.pesoEntrada) + ' kg' : ''))}${dd('Baia', esc(e.baia))}
-        ${dd('Tutor', esc(t.nome))}${dd('Telefone', esc(t.telefone))}${dd('Pacote', esc(p.nome))}
-        ${dd('Estado na chegada', esc(e.condicaoEntrada))}${dd('Estado na saída', esc(e.condicaoSaida))}${dd('Pertences', esc(e.pertences))}</div>
-      ${[e.obs, e.obsEntrada, e.obsSaida].filter(Boolean).length ? `<div class="rel-obs" style="margin-top:8px">${esc([e.obs, e.obsEntrada, e.obsSaida].filter(Boolean).join('\n'))}</div>` : ''}` +
-      relTit('fa-receipt', '#059669', 'Valores') + docValores(e) +
-      (pags.length ? relTit('fa-hand-holding-dollar', '#2563eb', 'Pagamentos recebidos') + relTab('80px 1fr 1fr 90px', ['Data', 'Forma', 'Situação', '>Valor'], pags.map(l => [fData(l.data), esc(l.forma || ''), stRel(l.status), '>' + moeda(l.valor)])) : '') +
+    let n = 0;
+    const sec = (ic, tit, inner, dir) => `<div class="rel-sec rel-avoid"><div class="rel-sec-h"><span class="n">${++n}</span><i class="fa-solid ${ic}" style="color:#db2777"></i>${tit}${dir ? `<small>${dir}</small>` : ''}</div><div class="rel-sec-c">${inner}</div></div>`;
+    const linhas = String(e.obsSaida || '').split('\n');
+    const devolvidos = (linhas.find(l => /^Pertences devolvidos:/i.test(l)) || '').replace(/^Pertences devolvidos:\s*/i, '');
+    const obsSaida = linhas.filter(l => !/^Pertences devolvidos:/i.test(l)).join('\n').trim();
+    const diarias = p.cobranca === 'diaria' ? num(e.qtd) + ' diária(s)' : num(e.qtd) + ' unidade(s)';
+    const sp = statusPag(e);
+    return relCab('Comprovante de hospedagem', [['Código', esc(e.codigo)], ['Tutor', esc(t.nome || '')], ['Hóspede', esc(c.nome || '')]]) +
+      `<div class="rel-resumo rel-avoid"><div><span>Código</span><b>${esc(e.codigo)}</b></div><div><span>Situação</span><b>${esc(e.status)}</b></div>
+        <div><span>Período</span><b>${fDataC(dEnt(e))} → ${fDataC(dSai(e))}</b></div><div><span>Total · ${sp === '—' ? 'sem cobrança' : sp.toLowerCase()}</span><b style="color:#db2777">${moeda(e.valorTotal)}</b></div></div>` +
+      sec('fa-user', 'Tutor responsável', `<div class="rel-dados">${dd('Nome', esc(t.nome))}${dd('Telefone / WhatsApp', esc(t.telefone))}${dd('E-mail', esc(t.email))}${dd('CPF', esc(t.documento))}${dd('Contato de emergência', esc(t.contatoEmergencia))}${dd('Endereço', esc(t.endereco))}</div>`) +
+      sec('fa-dog', 'Hóspede', `<div class="rel-dados">${dd('Nome', esc(c.nome))}${dd('Raça', esc(c.raca || 'SRD'))}${dd('Porte / sexo', esc(c.porte || '') + ' · ' + (c.sexo === 'F' ? 'Fêmea' : 'Macho'))}${dd('Idade', c.nascimento ? idade(c.nascimento) : '')}${dd('Alergias', esc(c.alergias) || 'Nenhuma')}${dd('Medicações', esc(c.medicacoes) || 'Nenhuma')}</div>
+        ${c.alimentacao || c.comportamento ? `<div class="rel-dados" style="grid-template-columns:1fr 1fr;margin-top:6px">${dd('Alimentação', esc(c.alimentacao))}${dd('Comportamento', esc(c.comportamento))}</div>` : ''}`) +
+      sec('fa-calendar-days', 'Dados da hospedagem', `<div class="rel-dados">${dd('Pacote', esc(p.nome))}${dd('Quantidade', diarias)}${dd('Baia', esc(e.baia))}${dd('Entrada prevista', fData(e.entradaPrevista))}${dd('Saída prevista', fData(e.saidaPrevista))}${dd('Situação', esc(e.status))}${dd('Check-in realizado', e.entradaReal ? fDataHora(e.entradaReal) : 'Pendente')}${dd('Check-out realizado', e.saidaReal ? fDataHora(e.saidaReal) : 'Pendente')}${dd('Horários do hotel', 'Entrada ' + esc(cfg('horaCheckin') || '08:00') + ' · saída ' + esc(cfg('horaCheckout') || '18:00'))}</div>`) +
+      sec('fa-camera', 'Registro fotográfico', `<div class="rel-fotos"><div class="rel-foto"><div class="img">${fotoPdf(e.fotoEntradaId) ? `<img src="${fotoPdf(e.fotoEntradaId)}">` : 'Sem foto de chegada'}</div><div class="lg"><b style="color:#059669">Chegada</b><span>${fDataHora(e.entradaReal || e.entradaPrevista)}</span></div></div>
+        <div class="rel-foto"><div class="img">${fotoPdf(e.fotoSaidaId) ? `<img src="${fotoPdf(e.fotoSaidaId)}">` : 'Sem foto de saída'}</div><div class="lg"><b style="color:#db2777">Saída</b><span>${e.saidaReal ? fDataHora(e.saidaReal) : 'Prevista ' + fData(e.saidaPrevista)}</span></div></div></div>`) +
+      sec('fa-clipboard-check', 'Condições na chegada e na saída', relTab('1fr 1.4fr 1.4fr', ['Item', 'Na chegada', 'Na saída'], [
+        ['<b>Data e hora</b>', e.entradaReal ? fDataHora(e.entradaReal) : '—', e.saidaReal ? fDataHora(e.saidaReal) : '—'],
+        ['<b>Peso</b>', e.pesoEntrada ? esc(e.pesoEntrada) + ' kg' : '—', e.pesoSaida ? esc(e.pesoSaida) + ' kg' : '—'],
+        ['<b>Estado geral</b>', esc(e.condicaoEntrada) || '—', esc(e.condicaoSaida) || '—'],
+        ['<b>Pertences</b>', esc(e.pertences) || '—', esc(devolvidos) || (e.status === 'Finalizada' ? 'Devolvidos' : '—')]])) +
+      ([e.obs, e.obsEntrada, obsSaida].filter(Boolean).length ? sec('fa-comment-dots', 'Observações', [['Gerais', e.obs], ['Na chegada', e.obsEntrada], ['Na saída', obsSaida]].filter(x => x[1]).map(([l, v]) => `<div class="rel-nota-i"><b>${l}</b><br>${esc(v)}</div>`).join('')) : '') +
+      sec('fa-receipt', 'Valores', docValores(e)) +
+      sec('fa-hand-holding-dollar', 'Pagamentos', (pags.length ? relTab('80px 1fr 1fr 90px', ['Data', 'Forma', 'Situação', '>Valor'], pags.map(l => [fData(l.data), esc(l.forma || ''), stRel(l.status), '>' + moeda(l.valor)])) : '<div class="rel-vazio">Nenhum pagamento registrado.</div>') +
+        `<div class="rel-dados" style="margin-top:8px">${dd('Total', moeda(e.valorTotal))}${dd('Pago', `<span style="color:#059669">${moeda(pago)}</span>`)}${dd('Saldo', `<span style="color:${saldo > 0 ? '#dc2626' : '#059669'}">${moeda(saldo)}</span>`)}</div>`) +
+      sec('fa-file-signature', 'Declaração', `<div class="rel-decl">${e.status === 'Finalizada'
+        ? `Declaro que retirei ${c.sexo === 'F' ? 'a' : 'o'} <b>${esc(c.nome || '')}</b> do <b>${esc(cfg('nomeHotel') || '')}</b> em ${e.saidaReal ? fDataHora(e.saidaReal) : fData(e.saidaPrevista)}, nas condições descritas neste comprovante, e recebi os pertences listados acima.`
+        : `Declaro que entreguei ${c.sexo === 'F' ? 'a' : 'o'} <b>${esc(c.nome || '')}</b> aos cuidados do <b>${esc(cfg('nomeHotel') || '')}</b> nas condições descritas neste comprovante, e estou ciente dos valores e horários informados.`}</div>`) +
       relFecho([esc(t.nome || 'Tutor'), 'Tutor responsável'], [esc(cfg('responsavel') || cfg('nomeHotel') || ''), esc(cfg('nomeHotel') || '')]);
   },
   orcamento() {
@@ -1851,11 +2124,11 @@ const DOCS = {
     if (!e) return relCab('Orçamento', []) + '<div class="rel-vazio" style="margin-top:14px">Selecione uma reserva.</div>';
     const c = caoDe(e.caoId) || {}, t = tutorDe(e.tutorId) || {}, p = pacoteDe(e.pacoteId) || {};
     return relCab('Orçamento de hospedagem', [['Cliente', esc(t.nome || '')], ['Cão', esc(c.nome || '')], ['Validade', fData(addDias(hoje(), 7))]]) +
-      `<div class="rel-g2 rel-avoid" style="margin-top:14px"><div class="rel-card"><h4>${esc(p.nome || 'Pacote')}</h4><div class="sub">${esc(p.categoria || '')} · ${unidade(p.cobranca)}</div><div style="font-size:11px;color:#334155">${esc(p.descricao || '')}</div></div>
-        <div class="rel-card"><h4>Período</h4><div class="sub">Check-in a partir de ${esc(cfg('horaCheckin') || '08:00')} · check-out até ${esc(cfg('horaCheckout') || '18:00')}</div><div style="font-size:15px;font-weight:800">${fData(e.entradaPrevista)} → ${fData(e.saidaPrevista)}</div><div style="font-size:10.5px;color:#64748b">${num(e.qtd)} ${p.cobranca === 'diaria' ? 'diária(s)' : 'unidade(s)'}</div></div></div>` +
+      `<div class="rel-g2 rel-avoid" style="margin-top:14px"><div class="rel-card"><h4>${esc(p.nome || 'Pacote')}</h4><div class="sub">${esc(p.categoria || '')} · ${unidade(p.cobranca)}</div><div style="font-size:11px;color:#5b3a52">${esc(p.descricao || '')}</div></div>
+        <div class="rel-card"><h4>Período</h4><div class="sub">Check-in a partir de ${esc(cfg('horaCheckin') || '08:00')} · check-out até ${esc(cfg('horaCheckout') || '18:00')}</div><div style="font-size:15px;font-weight:800">${fData(e.entradaPrevista)} → ${fData(e.saidaPrevista)}</div><div style="font-size:10.5px;color:#8f6f85">${num(e.qtd)} ${p.cobranca === 'diaria' ? 'diária(s)' : 'unidade(s)'}</div></div></div>` +
       relTit('fa-receipt', '#f59e0b', 'Valores') + docValores(e, true) +
-      relTit('fa-circle-info', '#2563eb', 'Condições') +
-      `<div class="rel-card rel-avoid" style="font-size:10.5px;color:#334155;line-height:1.6">• Reserva confirmada mediante sinal de 30% do valor total.<br>• Obrigatório apresentar carteira de vacinação em dia (V8/V10 e antirrábica).<br>• Trazer a ração habitual do cão evita mudanças bruscas na alimentação.<br>• Orçamento válido por 7 dias a partir da emissão.${e.obs ? '<br>• ' + esc(e.obs) : ''}</div>` +
+      relTit('fa-circle-info', '#db2777', 'Condições') +
+      `<div class="rel-card rel-avoid" style="font-size:10.5px;color:#5b3a52;line-height:1.6">• Reserva confirmada mediante sinal de 30% do valor total.<br>• Obrigatório apresentar carteira de vacinação em dia (V8/V10 e antirrábica).<br>• Trazer a ração habitual do cão evita mudanças bruscas na alimentação.<br>• Orçamento válido por 7 dias a partir da emissão.${e.obs ? '<br>• ' + esc(e.obs) : ''}</div>` +
       relFecho([esc(cfg('responsavel') || cfg('nomeHotel') || ''), esc(cfg('nomeHotel') || '')], ['De acordo: ' + esc(t.nome || 'Cliente'), 'Data: ____/____/______']);
   },
   ficha() {
@@ -1863,16 +2136,22 @@ const DOCS = {
     if (!c) return relCab('Ficha do cão', []) + '<div class="rel-vazio" style="margin-top:14px">Selecione um cão.</div>';
     const t = tutorDe(c.tutorId) || {};
     const es = S.d.estadias.filter(e => e.caoId === c.id).sort((a, b) => dEnt(b).localeCompare(dEnt(a)));
+    const notas = (c.anotacoes || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const gal = (c.galeria || []).slice(-8).reverse();
     const dd = (l, v) => `<div><span>${l}</span><b>${v || '—'}</b></div>`;
+    let n = 0;
+    const sec = (ic, tit, inner, dir) => `<div class="rel-sec rel-avoid"><div class="rel-sec-h"><span class="n">${++n}</span><i class="fa-solid ${ic}" style="color:#db2777"></i>${tit}${dir ? `<small>${dir}</small>` : ''}</div><div class="rel-sec-c">${inner}</div></div>`;
+    const corNota = { Geral: '#db2777', 'Saúde': '#dc2626', Comportamento: '#a855f7', 'Alimentação': '#d97706', Lembrete: '#0891b2' };
     return relCab('Ficha do cão · ' + esc(c.nome), [['Tutor', esc(t.nome || '')], ['Hospedagens', es.filter(e => e.status !== 'Cancelada').length]]) +
-      `<div class="rel-avoid" style="display:grid;grid-template-columns:150px 1fr;gap:12px;margin-top:14px"><div class="rel-foto"><div class="img" style="height:150px">${fotoPdf(c.fotoId) ? `<img src="${fotoPdf(c.fotoId)}">` : 'Sem foto'}</div></div>
-        <div class="rel-dados" style="align-content:start">${dd('Nome', esc(c.nome))}${dd('Raça', esc(c.raca || 'SRD'))}${dd('Porte', esc(c.porte))}${dd('Sexo', c.sexo === 'F' ? 'Fêmea' : 'Macho')}${dd('Nascimento', c.nascimento ? fData(c.nascimento) + ' (' + idade(c.nascimento) + ')' : '')}${dd('Peso', c.peso ? esc(c.peso) + ' kg' : '')}${dd('Castrado', sim(c.castrado) ? 'Sim' : 'Não')}${dd('Cor / sinais', esc(c.cor))}${dd('Veterinário', esc(c.veterinario))}</div></div>` +
-      relTit('fa-user', '#2563eb', 'Tutor') + `<div class="rel-dados rel-avoid">${dd('Nome', esc(t.nome))}${dd('Telefone', esc(t.telefone))}${dd('E-mail', esc(t.email))}${dd('CPF', esc(t.documento))}${dd('Emergência', esc(t.contatoEmergencia))}${dd('Endereço', esc(t.endereco))}</div>` +
-      relTit('fa-heart-pulse', '#dc2626', 'Saúde e cuidados') + `<div class="rel-dados rel-avoid">${dd('Alergias', esc(c.alergias))}${dd('Medicações', esc(c.medicacoes))}${dd('Alimentação', esc(c.alimentacao))}${dd('Comportamento', esc(c.comportamento))}${(c.vacinas || []).map(v => dd('Vacina ' + esc(v.nome), `<span style="color:${v.validade < hoje() ? '#dc2626' : '#059669'}">${fData(v.validade)}</span>`)).join('')}</div>
-      ${c.obs ? `<div class="rel-obs" style="margin-top:8px">${esc(c.obs)}</div>` : ''}` +
-      relTit('fa-clock-rotate-left', '#7c3aed', 'Histórico de hospedagens', es.length + ' registro(s)') +
-      relTab('56px 1.3fr 1fr 74px 80px', ['Código', 'Pacote', 'Período', 'Situação', '>Valor'], es.map(e => [esc(e.codigo), esc((pacoteDe(e.pacoteId) || {}).nome || ''), `${fDataC(dEnt(e))} → ${fDataC(dSai(e))}`, stRel(e.status), '>' + moeda(e.valorTotal)]), 'Ainda não se hospedou.') +
-      `<div class="rel-nota">${esc(cfg('rodapeRelatorio') || '')} · Documento gerado pelo PataPro</div>`;
+      sec('fa-id-card', 'Identificação', `<div style="display:grid;grid-template-columns:130px 1fr;gap:10px"><div class="rel-foto"><div class="img" style="height:130px">${fotoPdf(c.fotoId) ? `<img src="${fotoPdf(c.fotoId)}">` : 'Sem foto'}</div></div>
+        <div class="rel-dados" style="align-content:start">${dd('Nome', esc(c.nome))}${dd('Raça', esc(c.raca || 'SRD'))}${dd('Porte', esc(c.porte))}${dd('Sexo', c.sexo === 'F' ? 'Fêmea' : 'Macho')}${dd('Nascimento', c.nascimento ? fData(c.nascimento) + ' (' + idade(c.nascimento) + ')' : '')}${dd('Peso', c.peso ? esc(c.peso) + ' kg' : '')}${dd('Castrado', sim(c.castrado) ? 'Sim' : 'Não')}${dd('Cor / sinais', esc(c.cor))}${dd('Veterinário', esc(c.veterinario))}</div></div>`) +
+      sec('fa-user', 'Tutor', `<div class="rel-dados">${dd('Nome', esc(t.nome))}${dd('Telefone', esc(t.telefone))}${dd('E-mail', esc(t.email))}${dd('CPF', esc(t.documento))}${dd('Emergência', esc(t.contatoEmergencia))}${dd('Endereço', esc(t.endereco))}</div>`) +
+      sec('fa-heart-pulse', 'Saúde e vacinas', `<div class="rel-dados">${dd('Alergias', esc(c.alergias) || 'Nenhuma')}${dd('Medicações', esc(c.medicacoes) || 'Nenhuma')}${(c.vacinas || []).map(v => dd('Vacina ' + esc(v.nome), `<span style="color:${v.validade < hoje() ? '#dc2626' : '#059669'}">${fData(v.validade)}${v.validade < hoje() ? ' (vencida)' : ''}</span>`)).join('')}</div>`) +
+      sec('fa-bowl-food', 'Rotina e comportamento', `<div class="rel-dados" style="grid-template-columns:1fr 1fr">${dd('Alimentação', esc(c.alimentacao))}${dd('Comportamento', esc(c.comportamento))}</div>${c.obs ? `<div class="rel-obs" style="margin-top:8px">${esc(c.obs)}</div>` : ''}`) +
+      (notas.length ? sec('fa-note-sticky', 'Anotações', notas.slice(0, 10).map(x => `<div class="rel-nota-i" style="--c:${corNota[x.cat] || '#db2777'}"><b>${esc(x.cat || 'Geral')} · ${fDataHora(x.data)}</b><br>${esc(x.texto)}</div>`).join(''), notas.length > 10 ? '10 mais recentes de ' + notas.length : notas.length + ' registro(s)') : '') +
+      (gal.length ? sec('fa-images', 'Galeria de fotos', `<div class="rel-galeria">${gal.map(f => `<div>${fotoPdf(f.id) ? `<img src="${fotoPdf(f.id)}">` : ''}</div>`).join('')}</div>`, gal.length + ' foto(s)') : '') +
+      sec('fa-clock-rotate-left', 'Histórico de hospedagens', relTab('56px 1.3fr 1fr 74px 80px', ['Código', 'Pacote', 'Período', 'Situação', '>Valor'], es.map(e => [esc(e.codigo), esc((pacoteDe(e.pacoteId) || {}).nome || ''), `${fDataC(dEnt(e))} → ${fDataC(dSai(e))}`, stRel(e.status), '>' + moeda(e.valorTotal)]), 'Ainda não se hospedou.'), es.length + ' registro(s)') +
+      `<div class="rel-nota">${esc(cfg('rodapeRelatorio') || '')} · Documento gerado pelo PetLove</div>`;
   }
 };
 function docValores(e, orc) {
@@ -1897,34 +2176,34 @@ function abrirApresentacao() {
   const P = calcPrevisoes();
   const ak = (ic, c, v, l) => `<div class="ap-kpi" style="--c:${c}"><i class="fa-solid ${ic}"></i><div class="v">${v}</div><div class="l">${l}</div></div>`;
   const sl = [
-    `<div class="eb">${esc(cfg('nomeHotel') || 'PataPro')} · ${fData(H)}</div><h2>Como está o hotel <span>hoje</span></h2>
-     <div class="ap-kpis">${ak('fa-house-chimney', '#34d399', hosp.length + '<small style="font-size:.45em;color:#64748b"> / ' + cap + '</small>', 'hóspedes agora')}${ak('fa-bed', '#a78bfa', pct(hosp.length / cap * 100), 'ocupação')}
-       ${ak('fa-arrow-trend-up', '#60a5fa', moedaK(rec), 'receita de ' + MESES[+mes.slice(5) - 1])}${ak('fa-calendar-check', '#f472b6', S.d.estadias.filter(e => e.status === 'Reservada' && dEnt(e) >= H).length, 'reservas futuras')}</div>`,
+    `<div class="eb">${esc(cfg('nomeHotel') || 'PetLove')} · ${fData(H)}</div><h2>Como está o hotel <span>hoje</span></h2>
+     <div class="ap-kpis">${ak('fa-house-chimney', '#34d399', hosp.length + '<small style="font-size:.45em;color:#8f6f85"> / ' + cap + '</small>', 'hóspedes agora')}${ak('fa-bed', '#d8b4fe', pct(hosp.length / cap * 100), 'ocupação')}
+       ${ak('fa-arrow-trend-up', '#f9a8d4', moedaK(rec), 'receita de ' + MESES[+mes.slice(5) - 1])}${ak('fa-calendar-check', '#fda4af', S.d.estadias.filter(e => e.status === 'Reservada' && dEnt(e) >= H).length, 'reservas futuras')}</div>`,
     `<div class="eb">Hospedados agora</div><h2>Nossos <span>hóspedes</span></h2>
      <div class="ap-hosp">${hosp.map(e => { const c = caoDe(e.caoId); return `<div>${avatar(c, '')}<b>${esc(c ? c.nome : '')}</b><span>${e.baia ? 'Baia ' + esc(e.baia) + ' · ' : ''}sai ${fDataC(dSai(e))}</span></div>`; }).join('') || '<div><b>Hotel vazio</b><span>Nenhum hóspede agora</span></div>'}</div>`,
     `<div class="eb">Últimos 12 meses</div><h2>Entradas, saídas e <span>resultado</span></h2><div class="ap-graf"><canvas id="ap-g1"></canvas></div>`,
     `<div class="eb">Próximos meses</div><h2>Previsão de <span>receita</span></h2>
-     <div class="ap-kpis" style="margin-bottom:16px">${P.futuros.map((m, i) => ak(i ? 'fa-wand-magic-sparkles' : 'fa-flag-checkered', ['#60a5fa', '#a78bfa', '#f472b6', '#34d399'][i], moedaK(P.prev[i]), (i ? 'previsto · ' : 'fechamento · ') + mesCurto(m))).join('')}</div><div class="ap-graf" style="height:min(36vh,320px)"><canvas id="ap-g2"></canvas></div>`,
+     <div class="ap-kpis" style="margin-bottom:16px">${P.futuros.map((m, i) => ak(i ? 'fa-wand-magic-sparkles' : 'fa-flag-checkered', ['#f9a8d4', '#d8b4fe', '#fda4af', '#34d399'][i], moedaK(P.prev[i]), (i ? 'previsto · ' : 'fechamento · ') + mesCurto(m))).join('')}</div><div class="ap-graf" style="height:min(36vh,320px)"><canvas id="ap-g2"></canvas></div>`,
     `<div class="eb">Próximos 30 dias</div><h2>Ocupação <span>prevista</span></h2><div class="ap-graf"><canvas id="ap-g3"></canvas></div>`
   ];
   AP.n = sl.length; AP.i = 0; AP.play = true;
   const ap = $('#apres');
-  ap.innerHTML = `<div class="ap-prog"><span id="ap-prog"></span></div><div class="ap-top"><div class="logo-ic"><i class="fa-solid fa-paw"></i></div><div class="logo">Pata<span>Pro</span></div>
+  ap.innerHTML = `<div class="ap-prog"><span id="ap-prog"></span></div><div class="ap-top"><div class="logo-ic">${logoSvg('lgA')}</div><div class="logo">Pet<span>Love</span></div>
     <div class="tt"><button onclick="apIr(AP.i-1)" aria-label="Anterior"><i class="fa-solid fa-chevron-left"></i></button><button onclick="apPlay()" id="ap-play" aria-label="Pausar"><i class="fa-solid fa-pause"></i></button><button onclick="apIr(AP.i+1)" aria-label="Próximo"><i class="fa-solid fa-chevron-right"></i></button>
     <button onclick="apTela()" aria-label="Tela cheia"><i class="fa-solid fa-expand"></i></button><button onclick="fecharApresentacao()" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div></div>
     <div class="palco" id="ap-palco">${sl.map(s => `<section class="sl">${s}</section>`).join('')}</div>
     <div class="ap-pts">${sl.map((_, i) => `<button onclick="apIr(${i})" aria-label="Slide ${i + 1}"></button>`).join('')}</div>`;
   ap.classList.add('vis');
-  const dark = { color: '#94a3b8', grid: 'rgba(148,163,184,.12)' };
+  const dark = { color: '#b99aae', grid: 'rgba(185,154,174,.12)' };
   const sc = (moedaY) => ({ y: Object.assign({ ticks: Object.assign({ color: dark.color }, moedaY ? eixoMoeda.ticks : { precision: 0 }), grid: { color: dark.grid }, beginAtZero: true }), x: { ticks: { color: dark.color, maxRotation: 0, autoSkip: true }, grid: { display: false } } });
-  const leg = { labels: { color: '#cbd5e1', usePointStyle: true, boxWidth: 8, font: { size: 13 } }, position: 'bottom' };
+  const leg = { labels: { color: '#ecd0e0', usePointStyle: true, boxWidth: 8, font: { size: 13 } }, position: 'bottom' };
   const meses = ultimosMeses(12), r = porMes('Receita', meses), d = porMes('Despesa', meses);
-  grafico('ap-g1', { type: 'bar', data: { labels: meses.map(mesCurto), datasets: [{ label: 'Entradas', data: r, backgroundColor: '#3b82f6', borderRadius: 8, maxBarThickness: 34 }, { label: 'Saídas', data: d, backgroundColor: '#f472b6', borderRadius: 8, maxBarThickness: 34 }, { label: 'Resultado', type: 'line', data: r.map((v, i) => v - d[i]), borderColor: '#a78bfa', backgroundColor: '#a78bfa', tension: .35, borderWidth: 3, pointRadius: 4 }] },
+  grafico('ap-g1', { type: 'bar', data: { labels: meses.map(mesCurto), datasets: [{ label: 'Entradas', data: r, backgroundColor: '#ec4899', borderRadius: 8, maxBarThickness: 34 }, { label: 'Saídas', data: d, backgroundColor: '#fda4af', borderRadius: 8, maxBarThickness: 34 }, { label: 'Resultado', type: 'line', data: r.map((v, i) => v - d[i]), borderColor: '#d8b4fe', backgroundColor: '#d8b4fe', tension: .35, borderWidth: 3, pointRadius: 4 }] },
     options: { plugins: { legend: leg, tooltip: tipMoeda }, scales: sc(true) } });
-  grafico('ap-g2', { type: 'line', data: { labels: P.hist.slice(-6).concat(P.futuros).map(mesCurto), datasets: [{ label: 'Realizado', data: P.r.slice(-6).concat(P.futuros.map(() => null)), borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,.15)', fill: true, tension: .35, borderWidth: 3, pointRadius: 4 },
-    { label: 'Previsão', data: P.r.slice(-6).map((v, i) => i === 5 ? v : null).concat(P.prev), borderColor: '#f472b6', borderDash: [8, 6], tension: .35, borderWidth: 3, pointRadius: 5, spanGaps: true }] },
+  grafico('ap-g2', { type: 'line', data: { labels: P.hist.slice(-6).concat(P.futuros).map(mesCurto), datasets: [{ label: 'Realizado', data: P.r.slice(-6).concat(P.futuros.map(() => null)), borderColor: '#f9a8d4', backgroundColor: 'rgba(249,168,212,.15)', fill: true, tension: .35, borderWidth: 3, pointRadius: 4 },
+    { label: 'Previsão', data: P.r.slice(-6).map((v, i) => i === 5 ? v : null).concat(P.prev), borderColor: '#fda4af', borderDash: [8, 6], tension: .35, borderWidth: 3, pointRadius: 5, spanGaps: true }] },
     options: { plugins: { legend: leg, tooltip: tipMoeda }, scales: sc(true) } });
-  grafico('ap-g3', { type: 'bar', data: { labels: P.dias30.map(fDataC), datasets: [{ label: 'Hóspedes', data: P.oc30, backgroundColor: P.oc30.map(v => v >= cap ? '#f87171' : v >= cap * .8 ? '#fbbf24' : '#a78bfa'), borderRadius: 6, maxBarThickness: 22 }, { label: 'Capacidade', type: 'line', data: P.dias30.map(() => cap), borderColor: '#64748b', borderDash: [6, 6], pointRadius: 0, borderWidth: 2 }] },
+  grafico('ap-g3', { type: 'bar', data: { labels: P.dias30.map(fDataC), datasets: [{ label: 'Hóspedes', data: P.oc30, backgroundColor: P.oc30.map(v => v >= cap ? '#f87171' : v >= cap * .8 ? '#fbbf24' : '#d8b4fe'), borderRadius: 6, maxBarThickness: 22 }, { label: 'Capacidade', type: 'line', data: P.dias30.map(() => cap), borderColor: '#8f6f85', borderDash: [6, 6], pointRadius: 0, borderWidth: 2 }] },
     options: { plugins: { legend: { display: false } }, scales: Object.assign(sc(false), { y: { suggestedMax: cap + 2, beginAtZero: true, ticks: { color: dark.color, precision: 0 }, grid: { color: dark.grid } } }) } });
   const palco = $('#ap-palco');
   palco.addEventListener('scroll', () => { clearTimeout(palco._t); palco._t = setTimeout(() => { const i = Math.round(palco.scrollLeft / palco.clientWidth); if (i !== AP.i) { AP.i = i; apMarcar(); } }, 80); });
